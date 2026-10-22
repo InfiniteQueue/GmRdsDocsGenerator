@@ -10,6 +10,11 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     /// <summary> Tab shown by DocumentGeneratorControl, either a screenshot or extra information for a slide </summary>
     internal interface IDocumentPlanTab
     {
+        /// <summary> The slide this tab's content is for, or null for document-wide tabs. Tabs are grouped by it </summary>
+        SlidePlan Slide { get; }
+        /// <summary> Name within the slide's group </summary>
+        string Name { get; }
+        /// <summary> Full name including the slide, e.g. for status messages </summary>
         string TabHeader { get; }
     }
 

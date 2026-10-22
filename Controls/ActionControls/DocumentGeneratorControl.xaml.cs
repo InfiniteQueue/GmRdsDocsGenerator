@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using GmRdsDocsGenerator.Models;
 using GmRdsDocsGenerator.Models.DocumentPlan;
 using Microsoft.Win32;
@@ -34,8 +35,10 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
         internal async Task InitialiseAsync(DocumentJobModel job)
         {
             Plan = RdsDocumentPlan.Build(job);
-            tabPlan.ItemsSource = Plan.Tabs;
-            tabPlan.SelectedIndex = 0;
+            var tabs = new ListCollectionView(Plan.Tabs);
+            tabs.GroupDescriptions.Add(new PropertyGroupDescription(nameof(IDocumentPlanTab.Slide)));
+            lstTabs.ItemsSource = tabs;
+            lstTabs.SelectedIndex = 0;
             await CaptureAllAsync();
         }
 
@@ -48,7 +51,7 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
         async Task RunBusy(Func<Task> action)
         {
             pnlActions.IsEnabled = false;
-            tabPlan.IsEnabled = false;
+            pnlPlan.IsEnabled = false;
             try
             {
                 await action();
@@ -60,7 +63,7 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
             finally
             {
                 pnlActions.IsEnabled = true;
-                tabPlan.IsEnabled = true;
+                pnlPlan.IsEnabled = true;
                 var hasPlan = Plan != null;
                 btnRetakeAll.IsEnabled = hasPlan;
                 btnDocumentView.IsEnabled = hasPlan;

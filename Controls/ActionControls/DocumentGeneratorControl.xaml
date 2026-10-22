@@ -108,7 +108,7 @@
 
         <DataTemplate DataType="{x:Type Plan:SlidesOverview}">
             <StackPanel Margin="4">
-                <TextBlock Margin="2" TextWrapping="Wrap" Text="Slides in the document. The DCS slides start ticked when the robot uses DCS."/>
+                <TextBlock Margin="2" TextWrapping="Wrap" Text="Slides in the document. The DCS slides start ticked when the robot uses DCS. Unticked slides' tabs are disabled."/>
                 <ItemsControl ItemsSource="{Binding Slides}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -146,17 +146,46 @@
             </WrapPanel>
             <TextBlock x:Name="txtStatus" VerticalAlignment="Center" Margin="6,0" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
-        <TabControl x:Name="tabPlan" TabStripPlacement="Left">
-            <TabControl.ItemContainerStyle>
-                <Style TargetType="TabItem">
-                    <Setter Property="HorizontalContentAlignment" Value="Left"/>
-                </Style>
-            </TabControl.ItemContainerStyle>
-            <TabControl.ItemTemplate>
-                <DataTemplate>
-                    <TextBlock Text="{Binding TabHeader}"/>
-                </DataTemplate>
-            </TabControl.ItemTemplate>
-        </TabControl>
+        <DockPanel x:Name="pnlPlan">
+            <!--Tabs grouped by the slide they're for. Document-wide tabs have no slide, so they fall back to the "Document" group-->
+            <ListBox x:Name="lstTabs" DockPanel.Dock="Left" MinWidth="160" BorderThickness="0,0,1,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Name}" Margin="10,1,4,1"/>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+                <ListBox.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.ContainerStyle>
+                            <Style TargetType="GroupItem">
+                                <!--A slide left out of the document disables its whole group and collapses its tabs, leaving the greyed out heading-->
+                                <Setter Property="IsEnabled" Value="{Binding Name.Include, FallbackValue=True}"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="GroupItem">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name.TabName, FallbackValue=Document}" FontWeight="Bold" Margin="2,6,4,2"/>
+                                                <ItemsPresenter x:Name="items"/>
+                                            </StackPanel>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsEnabled" Value="False">
+                                                    <Setter TargetName="items" Property="Visibility" Value="Collapsed"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Style.Triggers>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter Property="Opacity" Value="0.45"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </GroupStyle.ContainerStyle>
+                    </GroupStyle>
+                </ListBox.GroupStyle>
+            </ListBox>
+            <ContentControl Content="{Binding SelectedItem, ElementName=lstTabs}" IsEnabled="{Binding SelectedItem.Slide.Include, ElementName=lstTabs, FallbackValue=True}"/>
+        </DockPanel>
     </DockPanel>
 </UserControl>

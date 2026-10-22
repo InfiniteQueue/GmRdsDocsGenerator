@@ -14,15 +14,16 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     /// <summary> Lines printed in a slide's comments box, e.g. "EOAT – MAB59569S" </summary>
     internal class CommentsInfo : ObservableObject, IDocumentPlanTab
     {
-        readonly SlidePlan slide;
 
         public CommentsInfo(SlidePlan slide, IEnumerable<CommentLine> lines)
         {
-            this.slide = slide;
+            Slide = slide;
             Lines = new ObservableCollection<CommentLine>(lines);
         }
 
-        public string TabHeader => $"{slide.TabName}: Comments";
+        public SlidePlan Slide { get; }
+        public string Name => "Comments";
+        public string TabHeader => $"{Slide.TabName}: {Name}";
 
         public ObservableCollection<CommentLine> Lines { get; }
 
@@ -64,15 +65,16 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     /// <summary> Labels and arrows pointing at each CPC zone on the DCS SafeZones slide </summary>
     internal class ZoneLabelsInfo : ObservableObject, IDocumentPlanTab
     {
-        readonly SlidePlan slide;
 
         public ZoneLabelsInfo(SlidePlan slide, IEnumerable<ZoneLabel> labels)
         {
-            this.slide = slide;
+            Slide = slide;
             Labels = new ObservableCollection<ZoneLabel>(labels);
         }
 
-        public string TabHeader => $"{slide.TabName}: Zone labels";
+        public SlidePlan Slide { get; }
+        public string Name => "Zone labels";
+        public string TabHeader => $"{Slide.TabName}: {Name}";
 
         public ObservableCollection<ZoneLabel> Labels { get; }
 
@@ -144,19 +146,20 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     /// <summary> Synchronize position text and the DCS UFrame orientation graphic on the DCS SafeZones (Sync Pose) slide </summary>
     internal class SyncPoseInfo : ObservableObject, IDocumentPlanTab
     {
-        readonly SlidePlan slide;
         readonly ITxLocatableObject frame;
 
         /// <param name="frame"> The UFrame whose axes are drawn </param>
         public SyncPoseInfo(SlidePlan slide, ITxLocatableObject frame, int uframeNumber, string frameDescription)
         {
-            this.slide = slide;
+            Slide = slide;
             this.frame = frame;
             _uframeNumber = uframeNumber;
             FrameDescription = frameDescription;
         }
 
-        public string TabHeader => $"{slide.TabName}: Sync position and UFrame";
+        public SlidePlan Slide { get; }
+        public string Name => "Sync position and UFrame";
+        public string TabHeader => $"{Slide.TabName}: {Name}";
 
         public string[] SynchronizePositionOptions => new[] { "Standard", "2 Pose (+90)", "2 Pose (-90)" };
 
@@ -214,7 +217,9 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     internal class SlidesOverview : IDocumentPlanTab
     {
         public SlidesOverview(IEnumerable<SlidePlan> slides) { Slides = slides.ToList(); }
-        public string TabHeader => "Slides";
+        public SlidePlan Slide => null;
+        public string Name => "Slides";
+        public string TabHeader => Name;
         public List<SlidePlan> Slides { get; }
     }
 
@@ -222,7 +227,9 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     internal class HeaderInfo : IDocumentPlanTab
     {
         public HeaderInfo(RdsDocumentPlan plan) { Plan = plan; }
-        public string TabHeader => "Header";
+        public SlidePlan Slide => null;
+        public string Name => "Header";
+        public string TabHeader => Name;
         public RdsDocumentPlan Plan { get; }
         public MainDataModel MainData => Plan.MainData;
     }
