@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using GmRdsDocsGenerator.Constants;
 using Tecnomatix.Engineering;
+using static GmRdsDocsGenerator.Models.CategoryRegistry;
 
 namespace GmRdsDocsGenerator.Constants
 {
@@ -62,5 +64,10 @@ namespace GmRdsDocsGenerator.Constants
         public static TxColor Putty => new TxColor (100, 80, 60, 1.0);            // #64503C
         public static TxColor Khaki => new TxColor (190, 150, 100, 1.0);          // #BE9664
         public static TxColor DcsModel => new TxColor(255, 255, 255, 0.2);        // White with reduced opacity
+        public static TxColor CPCSharedZones => new TxColor(Cyan) { Transparency = 0.2 };
+        public static TxColor CPCSharedZonesCSC => new TxColor(Teal) { Transparency = 0.2 };
+        public static TxColor CPCRestrictedZones => new TxColor(Magenta) { Transparency = 0.2 };
+        public static TxColor CPCRestrictedZonesCSC => new TxColor(DarkMagenta) { Transparency = 0.2 };
+        
     }
 }
