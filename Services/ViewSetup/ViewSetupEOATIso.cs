@@ -11,6 +11,9 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 {
     internal class ViewSetupEOATIso : ViewSetupBase
     {
+        /// <summary> Index into SimObjectRetrieval.GetEOAT of the only EOAT to display, or null to display all of them </summary>
+        public int? EOATIndex { get; set; }
+
         protected override void PerformSetup()
         {
             viewStateRegistry.DocumentViewSnapshot.LoadDisplayData();
@@ -34,7 +37,10 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             disp.Display();
             disp.RestoreColor();
 
-            DisplayAll(SimObjectRetrieval.GetEOAT((ITxObjectCollection)robotEquipment));
+            var allEoat = SimObjectRetrieval.GetEOAT((ITxObjectCollection)robotEquipment).ToArray();
+            DisplayAll(allEoat);
+            //EOAT inside the robot container are shown along with it, so hide the others afterwards
+            BlankAll(OtherEoat(allEoat, EOATIndex));
 
             BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
             HideCables();
