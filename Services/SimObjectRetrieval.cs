@@ -182,7 +182,7 @@ namespace GmRdsDocsGenerator.Services
 
             var multiFrameToolChangers = toolChangers.Where(x => ((ITxObjectCollection)x).GetDirectDescendants(new TxTypeFilter(typeof(TxFrame))).Count > 1);
 
-            if (multiFrameToolChangers.Count() == 0) {
+            if (multiFrameToolChangers.Count() == 1) {
                 robotSideToolchanger = multiFrameToolChangers.First();
                 eoatSideToolChanger = new TxObjectList<ITxComponent>(toolChangers.Where(x => x != multiFrameToolChangers.First()));
             }
