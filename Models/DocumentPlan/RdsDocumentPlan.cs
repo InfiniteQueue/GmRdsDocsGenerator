@@ -168,7 +168,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         /// <summary> Captures the graphic viewer as it is now, including any adjustments the user made after setting up the view </summary>
         public void Capture(ScreenshotPlan screenshot)
         {
-            using (var capture = ViewerCapture.Take()) screenshot.SetImage(capture);
+            using (var capture = ViewerCapture.Take(region: screenshot.Setup.CaptureRegion(TxApplication.ViewersManager.GraphicViewer))) screenshot.SetImage(capture);
         }
 
         public void ReturnToDocumentView()

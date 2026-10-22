@@ -95,11 +95,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             //so this doesn't rely on the camera's handedness or projection
             var viewport = ViewerCapture.ViewportSize();
             var camera = viewer.CurrentCamera;
-            var forward = camera.ReferencePoint - camera.Position;
-            forward.Normalize();
-            var up = camera.UpVector - forward * TxVector.DotProduct(camera.UpVector, forward);
-            up.Normalize();
-            var right = TxVector.CrossProduct(forward, up);
+            CameraAxes(camera, out _, out var right, out var up);
 
             var step = viewer.ViewRectangle.Height > 0 ? viewer.ViewRectangle.Height / 4 : 1000;
             var centre = viewer.PointScreenCoordinates(camera.ReferencePoint);
@@ -118,6 +114,85 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             var zoom = (1 - 2 * ZoomMargin) / Math.Max(content.Width, content.Height);
             viewer.CameraDistance /= zoom;
             TxApplication.RefreshDisplay();
+        }
+
+        /// <summary>
+        /// Centres the view on a shape described by how far it reaches in each direction, e.g. the space something can move through,
+        /// and zooms so it just fits with the given margin
+        /// </summary>
+        /// <param name="reach"> How far the shape reaches from origin along a world direction </param>
+        /// <param name="margin"> Gap to leave as a fraction of the view's width or height, like ZoomMargin </param>
+        protected static void ZoomToFitShape(TxGraphicViewer viewer, TxVector origin, Func<TxVector, double> reach, double margin)
+        {
+            var view = viewer.ViewRectangle;
+            if (view.Width <= 0 || view.Height <= 0) return;
+
+            var camera = viewer.CurrentCamera;
+            CameraAxes(camera, out _, out var right, out var up);
+            double rightReach = reach(right), leftReach = reach(-right), upReach = reach(up), downReach = reach(-up);
+            var zoom = Math.Max((leftReach + rightReach) / view.Width, (downReach + upReach) / view.Height) / (1 - 2 * margin);
+            if (zoom <= 0) return;
+
+            var centre = origin + right * ((rightReach - leftReach) / 2) + up * ((upReach - downReach) / 2);
+            var toReference = camera.ReferencePoint - camera.Position;
+            viewer.CurrentCamera = new TxCamera(centre, centre - toReference, camera.UpVector);
+            viewer.CameraDistance *= zoom;
+            TxApplication.RefreshDisplay();
+        }
+
+        /// <summary> Where a shape described by how far it reaches in each direction appears in the view, as fractions of the viewer's width and height </summary>
+        protected static RectangleF ShapeOnScreen(TxGraphicViewer viewer, TxVector origin, Func<TxVector, double> reach)
+        {
+            CameraAxes(viewer.CurrentCamera, out _, out var right, out var up);
+            var viewport = ViewerCapture.ViewportSize();
+            var leftEdge = viewer.PointScreenCoordinates(origin - right * reach(-right)).X / viewport.Width;
+            var rightEdge = viewer.PointScreenCoordinates(origin + right * reach(right)).X / viewport.Width;
+            var topEdge = viewer.PointScreenCoordinates(origin + up * reach(up)).Y / viewport.Height;
+            var bottomEdge = viewer.PointScreenCoordinates(origin - up * reach(-up)).Y / viewport.Height;
+            return RectangleF.FromLTRB((float)Math.Min(leftEdge, rightEdge), (float)Math.Min(topEdge, bottomEdge),
+                (float)Math.Max(leftEdge, rightEdge), (float)Math.Max(topEdge, bottomEdge));
+        }
+
+        /// <summary>
+        /// Part of the view the screenshot is cropped to, as fractions of the viewer's width and height, or null to keep everything displayed.
+        /// Worked out when the screenshot is taken, so it follows any adjustments made to the camera after the setup
+        /// </summary>
+        public virtual RectangleF? CaptureRegion(TxGraphicViewer viewer) => null;
+
+        /// <summary>
+        /// How far the displayed geometry of an object reaches from origin along a direction, or NaN if none of it is displayed.
+        /// Uses the tight box around the geometry, as CalculateBoundingBox can be far larger than the object, e.g. for kinematic devices
+        /// </summary>
+        protected static double VisibleReach(ITxObject obj, TxVector origin, TxVector direction)
+        {
+            var x = new TxVector(direction.X, direction.Y, direction.Z);
+            x.Normalize();
+            var y = TxVector.CrossProduct(Math.Abs(x.Z) < 0.9 ? new TxVector(0, 0, 1) : new TxVector(1, 0, 0), x);
+            y.Normalize();
+            var z = TxVector.CrossProduct(x, y);
+            var frame = new TxTransformation();
+            for (int row = 0; row < 3; row++)
+            {
+                frame[row, 0] = row == 0 ? x.X : row == 1 ? x.Y : x.Z;
+                frame[row, 1] = row == 0 ? y.X : row == 1 ? y.Y : y.Z;
+                frame[row, 2] = row == 0 ? z.X : row == 1 ? z.Y : z.Z;
+            }
+            frame[0, 3] = origin.X; frame[1, 3] = origin.Y; frame[2, 3] = origin.Z;
+
+            //The corners of the tight rectangle in the frame's XY plane, as world points, so their reach along the frame's X axis is the reach along direction
+            var calculator = new TxBoundingBoxCalculator(new TxObjectList { obj }) { Orientation = frame };
+            var corners = calculator.CalculateVisibleMinimalPlaneBoundingBoxVertices()?.OfType<TxVector>().ToList();
+            return corners == null || corners.Count == 0 ? double.NaN : corners.Max(corner => TxVector.DotProduct(corner - origin, x));
+        }
+
+        /// <summary> Unit vectors along the view direction and the screen's right and up directions </summary>
+        static void CameraAxes(TxCamera camera, out TxVector forward, out TxVector right, out TxVector up)
+        {
+            forward = camera.ReferencePoint - camera.Position;
+            forward.Normalize();
+            up = camera.UpVector - forward * TxVector.DotProduct(camera.UpVector, forward);
+            up.Normalize();
+            right = TxVector.CrossProduct(forward, up);
         }
 
         protected void HideCables()

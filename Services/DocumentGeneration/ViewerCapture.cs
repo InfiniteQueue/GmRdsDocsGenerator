@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using Tecnomatix.Engineering;
@@ -33,13 +34,34 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         public Rectangle CropRect { get; }
 
         /// <summary> Renders the current view at the viewer's aspect ratio, so the framing matches what's shown in Process Simulate </summary>
-        public static ViewerCapture Take(int width = DefaultWidth)
+        /// <param name="region"> Part of the view to keep, as fractions of the viewer's width and height, or null to keep all the content </param>
+        public static ViewerCapture Take(int width = DefaultWidth, RectangleF? region = null)
         {
             var viewer = TxApplication.ViewersManager.GraphicViewer;
             var viewport = ViewportSize(viewer);
             using (var raw = Render(viewer, viewport, width))
             {
+                //The background is found from the edges of the whole render, so crop to the region afterwards
                 var image = BackgroundRemover.RemoveBackground(raw, out var cropRect);
+                if (region is RectangleF keep)
+                {
+                    //Exactly the region, even where it's background, so any border it includes is kept as transparent space
+                    var regionPixels = Rectangle.Intersect(new Rectangle(0, 0, raw.Width, raw.Height),
+                        Rectangle.FromLTRB((int)Math.Floor(keep.Left * raw.Width), (int)Math.Floor(keep.Top * raw.Height),
+                            (int)Math.Ceiling(keep.Right * raw.Width), (int)Math.Ceiling(keep.Bottom * raw.Height)));
+                    if (!regionPixels.IsEmpty && regionPixels != cropRect)
+                    {
+                        var cropped = new Bitmap(regionPixels.Width, regionPixels.Height, PixelFormat.Format32bppArgb);
+                        using (var g = Graphics.FromImage(cropped))
+                        {
+                            g.CompositingMode = CompositingMode.SourceCopy;
+                            g.DrawImageUnscaled(image, cropRect.X - regionPixels.X, cropRect.Y - regionPixels.Y);
+                        }
+                        image.Dispose();
+                        image = cropped;
+                        cropRect = regionPixels;
+                    }
+                }
                 return new ViewerCapture(viewer, image, cropRect, raw.Width / viewport.Width, raw.Height / viewport.Height);
             }
         }
