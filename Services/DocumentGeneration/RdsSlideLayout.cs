@@ -203,27 +203,75 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             slide.AddTextBox(new RectangleF(0, 0.70f, 3.2f, 0.3f), new[] { paragraph }, wrap: false, name: "Synchronize Position");
         }
 
-        /// <summary> X and Y arrows showing the UFrame's orientation on the screenshot, captioned with the UFrame number </summary>
-        /// <param name="origin"> Where the arrows start </param>
-        public static void AddUFrameOrientation(PptxSlide slide, PointF origin, double? xAxisAngle, double? yAxisAngle, int uframeNumber)
+        const float UFrameArrowLength = 0.45f;
+        const float UFrameMinArrowLength = 0.25f;
+        const float UFrameCaptionHeight = 0.61f;
+        /// <summary> Gap between the arrows' lowest point and the caption </summary>
+        const float UFrameCaptionGap = 0.05f;
+        static readonly SizeF UFrameLabelSize = new SizeF(0.28f, 0.26f);
+
+        /// <summary>
+        /// X and Y arrows showing the UFrame's orientation on the screenshot, captioned with the UFrame number.
+        /// The caption goes at the bottom of the area, and the arrows and their labels are fitted above it, so they never overlap whichever way the axes point
+        /// </summary>
+        /// <param name="area"> Space for the whole graphic, clear of the screenshot </param>
+        public static void AddUFrameOrientation(PptxSlide slide, RectangleF area, double? xAxisAngle, double? yAxisAngle, int uframeNumber)
         {
-            const float arrowLength = 0.45f;
-            foreach (var axis in new[] { Tuple.Create("X", xAxisAngle), Tuple.Create("Y", yAxisAngle) })
+            var captionBounds = new RectangleF(area.Left, area.Bottom - UFrameCaptionHeight, area.Width, UFrameCaptionHeight);
+            var caption = new PptxParagraph(new PptxRun($"DCS Uframe Orientation UF={uframeNumber}") { Size = 10, Bold = true });
+            slide.AddTextBox(captionBounds, new[] { caption }, name: "UFrame Caption");
+
+            var axes = new[] { Tuple.Create("X", xAxisAngle), Tuple.Create("Y", yAxisAngle) }
+                .Where(x => x.Item2.HasValue)
+                .Select(x => Tuple.Create(x.Item1, new PointF((float)Math.Cos(x.Item2.Value * Math.PI / 180), (float)Math.Sin(x.Item2.Value * Math.PI / 180))))
+                .ToList();
+            if (axes.Count == 0) return;
+
+            //Shorten the arrows if the graphic wouldn't fit beside the screenshot, e.g. when the axes point left and right
+            var arrowsArea = RectangleF.FromLTRB(area.Left, area.Top, area.Right, captionBounds.Top - UFrameCaptionGap);
+            var arrowLength = UFrameArrowLength;
+            var extent = UFrameExtent(axes.Select(x => x.Item2), arrowLength);
+            if (extent.Width > arrowsArea.Width || extent.Height > arrowsArea.Height)
             {
-                if (!(axis.Item2 is double angle)) continue;
-
-                var radians = angle * Math.PI / 180;
-                float dx = (float)Math.Cos(radians), dy = (float)Math.Sin(radians);
-                var tip = new PointF(origin.X + dx * arrowLength, origin.Y + dy * arrowLength);
-                slide.AddLine(origin, tip, Black, 2.25, arrowAtEnd: true, name: $"UFrame {axis.Item1} Axis");
-
-                var labelCentre = new PointF(origin.X + dx * (arrowLength + 0.14f), origin.Y + dy * (arrowLength + 0.14f));
-                var labelParagraph = new PptxParagraph(new PptxRun(axis.Item1) { Size = 10, Bold = true }) { Alignment = PptxAlignment.Centre };
-                slide.AddTextBox(new RectangleF(labelCentre.X - 0.14f, labelCentre.Y - 0.13f, 0.28f, 0.26f), new[] { labelParagraph }, name: $"UFrame {axis.Item1} Label");
+                var scale = Math.Min(arrowsArea.Width / extent.Width, arrowsArea.Height / extent.Height);
+                arrowLength = Math.Max(UFrameMinArrowLength, arrowLength * scale);
+                extent = UFrameExtent(axes.Select(x => x.Item2), arrowLength);
             }
 
-            var caption = new PptxParagraph(new PptxRun($"DCS Uframe Orientation UF={uframeNumber}") { Size = 10, Bold = true });
-            slide.AddTextBox(new RectangleF(0.08f, SlideHeight - 0.66f, 0.95f, 0.61f), new[] { caption }, name: "UFrame Caption");
+            //Centred across the area, with its lowest point just above the caption
+            var origin = new PointF(arrowsArea.Left + (arrowsArea.Width - extent.Width) / 2 - extent.Left, arrowsArea.Bottom - extent.Bottom);
+            foreach (var axis in axes)
+            {
+                var direction = axis.Item2;
+                var tip = new PointF(origin.X + direction.X * arrowLength, origin.Y + direction.Y * arrowLength);
+                slide.AddLine(origin, tip, Black, 2.25, arrowAtEnd: true, name: $"UFrame {axis.Item1} Axis");
+
+                var label = UFrameLabelBounds(direction, arrowLength);
+                label.Offset(origin);
+                var labelParagraph = new PptxParagraph(new PptxRun(axis.Item1) { Size = 10, Bold = true }) { Alignment = PptxAlignment.Centre };
+                slide.AddTextBox(label, new[] { labelParagraph }, name: $"UFrame {axis.Item1} Label");
+            }
+        }
+
+        /// <summary> Bounds of the arrows and their labels relative to the origin </summary>
+        static RectangleF UFrameExtent(IEnumerable<PointF> directions, float arrowLength)
+        {
+            var extent = new RectangleF(0, 0, 0, 0);
+            foreach (var direction in directions)
+            {
+                extent = RectangleF.Union(extent, RectangleF.FromLTRB(Math.Min(0, direction.X * arrowLength), Math.Min(0, direction.Y * arrowLength),
+                    Math.Max(0, direction.X * arrowLength), Math.Max(0, direction.Y * arrowLength)));
+                extent = RectangleF.Union(extent, UFrameLabelBounds(direction, arrowLength));
+            }
+            return extent;
+        }
+
+        /// <summary> The axis letter just past the arrow's tip, relative to the origin </summary>
+        static RectangleF UFrameLabelBounds(PointF direction, float arrowLength)
+        {
+            var distance = arrowLength + 0.14f;
+            return new RectangleF(direction.X * distance - UFrameLabelSize.Width / 2, direction.Y * distance - UFrameLabelSize.Height / 2,
+                UFrameLabelSize.Width, UFrameLabelSize.Height);
         }
 
         #endregion

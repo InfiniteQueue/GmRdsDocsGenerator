@@ -198,7 +198,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     {
         //Leaves the bottom left corner for the UFrame graphic
         static readonly RectangleF ScreenshotRegion = Region(1.15f, 1.12f, 9.90f, 7.45f);
-        static readonly PointF UFrameOrigin = new PointF(0.45f, 6.45f);
+        static readonly RectangleF UFrameRegion = Region(0.05f, 5.20f, 1.12f, 7.45f);
 
         /// <param name="uframe"> Frame whose axes are drawn in the UFrame graphic </param>
         public SafeZonesSyncPoseSlide(ViewStateManager viewStates, ITxLocatableObject uframe, int uframeNumber, string uframeDescription)
@@ -221,7 +221,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             AddTitle(slide, Title);
             AddSynchronizePosition(slide, SyncPose.SynchronizePosition);
             PlaceScreenshot(slide, Screenshot, ScreenshotRegion);
-            if (SyncPose.ShowUFrame) AddUFrameOrientation(slide, UFrameOrigin, SyncPose.XAxisAngle, SyncPose.YAxisAngle, SyncPose.UFrameNumber);
+            if (SyncPose.ShowUFrame) AddUFrameOrientation(slide, UFrameRegion, SyncPose.XAxisAngle, SyncPose.YAxisAngle, SyncPose.UFrameNumber);
         }
     }
 
