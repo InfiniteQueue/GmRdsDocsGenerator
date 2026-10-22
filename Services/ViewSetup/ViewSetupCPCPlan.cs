@@ -55,6 +55,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             ColorOtherRobotsGrey();
             HideCables();
 
+            FeatureLineShadedView();
+
         }
 
         private void OrientCameraTop(TxGraphicViewer viewer, ITxObject robot)

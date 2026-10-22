@@ -47,11 +47,10 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             viewer.ZoomToFit();
 
-            var manager = TxApplication.CommandsManager;
-            manager.ExecuteCommand("GraphicViewer.FLShadedView");
-
             RecolorCategory(ObjCategories.Risers);
             RecolorCategory(ObjCategories.EOAT);
+
+            FeatureLineShadedView();
 
         }
 

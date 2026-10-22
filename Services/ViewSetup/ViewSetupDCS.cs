@@ -81,6 +81,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
             HideCables();
 
+            FeatureLineShadedView();
+
         }
 
         protected override void Cleanup()
@@ -101,15 +103,13 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         private void SetupDCSDisplay()
         {
             var dcsObjects = viewStateRegistry.Categories[ObjCategories.MainDcs];
-            var manager = TxApplication.CommandsManager;
-
-            manager.ExecuteCommand("GraphicViewer.FLShadedView");
 
             foreach (var item in dcsObjects.OfType<ITxDisplayableObject>())
             {
                 item.DisplayMode = TxDisplayMode.Wireframe;
                 item.DisplayMode = TxDisplayMode.Shaded;
             }
+
         }
     }
 }

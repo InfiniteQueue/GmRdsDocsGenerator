@@ -43,11 +43,10 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             HideCables();
 
 
-            var manager = TxApplication.CommandsManager;
-            manager.ExecuteCommand("GraphicViewer.FLShadedView");
-
             RecolorCategory(ObjCategories.Risers);
             RecolorCategory(ObjCategories.MainRobotToolChanger);
+
+            FeatureLineShadedView();
 
         }
 

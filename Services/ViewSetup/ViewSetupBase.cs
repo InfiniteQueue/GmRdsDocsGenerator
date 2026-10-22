@@ -84,6 +84,12 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 item.Blank();
             }
         }
+
+        protected void FeatureLineShadedView()
+        {
+            var manager = TxApplication.CommandsManager;
+            manager.ExecuteCommand("GraphicViewer.FLShadedView");
+        }
     }
 
 }

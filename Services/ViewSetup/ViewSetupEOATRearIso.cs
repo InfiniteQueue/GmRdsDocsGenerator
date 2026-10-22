@@ -44,11 +44,10 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
             HideCables();
 
-            var manager = TxApplication.CommandsManager;
-            manager.ExecuteCommand("GraphicViewer.FLShadedView");
-
             RecolorCategory(ObjCategories.Risers);
             RecolorCategory(ObjCategories.EOAT);
+
+            FeatureLineShadedView();
         }
 
         private static void OrientCameraRearIso(TxGraphicViewer viewer, ITxObject robot)
