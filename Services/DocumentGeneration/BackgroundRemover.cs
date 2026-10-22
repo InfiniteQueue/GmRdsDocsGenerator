@@ -31,14 +31,7 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             var pixels = ReadPixels(source);
 
             var model = FitBackground(pixels, width, height);
-            var difference = new byte[pixels.Length];
-            for (int y = 0; y < height; y++)
-            {
-                for (int x = 0; x < width; x++)
-                {
-                    difference[y * width + x] = (byte)Math.Min(255, ColorDifference(pixels[y * width + x], model.At(x, y, width, height)));
-                }
-            }
+            var difference = DifferenceFromModel(pixels, model, width, height);
 
             var isBackground = FloodFillFromBorder(difference, width, height);
             MarkEnclosedBackground(isBackground, difference, width, height);
@@ -49,6 +42,30 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             {
                 return full.Clone(cropRect, PixelFormat.Format32bppArgb);
             }
+        }
+
+        /// <summary> The tight bounds of everything in the image that isn't background, or null if there's only background </summary>
+        public static Rectangle? FindContent(Bitmap source)
+        {
+            int width = source.Width, height = source.Height;
+            var pixels = ReadPixels(source);
+            var difference = DifferenceFromModel(pixels, FitBackground(pixels, width, height), width, height);
+            //Gaps inside objects can't change the outer bounds, so only background connected to the border matters
+            var isBackground = FloodFillFromBorder(difference, width, height);
+            return Bounds(width, height, index => !isBackground[index]);
+        }
+
+        static byte[] DifferenceFromModel(int[] pixels, BackgroundModel model, int width, int height)
+        {
+            var difference = new byte[pixels.Length];
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    difference[y * width + x] = (byte)Math.Min(255, ColorDifference(pixels[y * width + x], model.At(x, y, width, height)));
+                }
+            }
+            return difference;
         }
 
         #region Background model
@@ -271,22 +288,29 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
 
         static Rectangle ContentBounds(int[] pixels, int width, int height)
         {
+            var bounds = Bounds(width, height, index => (pixels[index] >> 24 & 0xFF) != 0);
+            if (!(bounds is Rectangle content)) return new Rectangle(0, 0, width, height); //Nothing but background, keep the whole image
+
+            int minX = Math.Max(0, content.Left - CropPadding), minY = Math.Max(0, content.Top - CropPadding);
+            int maxX = Math.Min(width - 1, content.Right - 1 + CropPadding), maxY = Math.Min(height - 1, content.Bottom - 1 + CropPadding);
+            return new Rectangle(minX, minY, maxX - minX + 1, maxY - minY + 1);
+        }
+
+        static Rectangle? Bounds(int width, int height, Func<int, bool> isContent)
+        {
             int minX = width, minY = height, maxX = -1, maxY = -1;
             for (int y = 0; y < height; y++)
             {
                 for (int x = 0; x < width; x++)
                 {
-                    if ((pixels[y * width + x] >> 24 & 0xFF) == 0) continue;
+                    if (!isContent(y * width + x)) continue;
                     if (x < minX) minX = x;
                     if (x > maxX) maxX = x;
                     if (y < minY) minY = y;
                     if (y > maxY) maxY = y;
                 }
             }
-            if (maxX < 0) return new Rectangle(0, 0, width, height); //Nothing but background, keep the whole image
-
-            minX = Math.Max(0, minX - CropPadding); minY = Math.Max(0, minY - CropPadding);
-            maxX = Math.Min(width - 1, maxX + CropPadding); maxY = Math.Min(height - 1, maxY + CropPadding);
+            if (maxX < 0) return null;
             return new Rectangle(minX, minY, maxX - minX + 1, maxY - minY + 1);
         }
 

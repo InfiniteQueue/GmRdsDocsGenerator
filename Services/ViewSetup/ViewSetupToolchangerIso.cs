@@ -30,7 +30,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             var toolchanger = viewStateRegistry.Categories[ObjCategories.MainRobotToolChanger].FirstOrDefault();
             ((ITxDisplayableObject)toolchanger).Display();
 
-            viewer.ZoomToFit();
+            ZoomToFitWithMargin(viewer);
 
 
             var disp = (ITxDisplayableObject)robotContainer;

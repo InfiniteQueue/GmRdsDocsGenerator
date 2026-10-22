@@ -50,7 +50,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             DisplayAll(viewStateRegistry.Categories[ObjCategories.MainRobotContainers]);
             DisplayAll(viewStateRegistry.Categories[ObjCategories.MainProduct]);
 
-            graphicViewer.ZoomToFit();
+            ZoomToFitWithMargin(graphicViewer);
 
             //RestoreColor on the robot container above also reverts its riser and tool changer, so reapply their category colours
             //Only the main robot's riser is displayed, as part of its container; other robots' risers stay hidden

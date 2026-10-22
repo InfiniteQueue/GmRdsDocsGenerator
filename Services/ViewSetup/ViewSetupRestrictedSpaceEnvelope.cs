@@ -30,7 +30,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             DisplayAll(viewStateRegistry.Categories[ObjCategories.RestrictedVolume]);
 
-            viewer.ZoomToFit();
+            ZoomToFitWithMargin(viewer);
 
             DisplayAll(viewStateRegistry.Categories[ObjCategories.Tooling]);
             DisplayAll(viewStateRegistry.Categories[ObjCategories.OtherRobotsContainers]);

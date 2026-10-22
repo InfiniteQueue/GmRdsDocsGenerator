@@ -31,7 +31,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             ((ITxDisplayableObject)toolchanger).Display();
             ((ITxDisplayableObject)toolchanger).RestoreColor();
 
-            viewer.ZoomToFit();
+            ZoomToFitWithMargin(viewer);
 
 
             var disp = (ITxDisplayableObject)robotContainer;

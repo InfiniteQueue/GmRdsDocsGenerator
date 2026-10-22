@@ -38,7 +38,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
             HideCables();
-            viewer.ZoomToFit();
+            ZoomToFitWithMargin(viewer);
 
 
             var disp = (ITxDisplayableObject)robotEquipment;

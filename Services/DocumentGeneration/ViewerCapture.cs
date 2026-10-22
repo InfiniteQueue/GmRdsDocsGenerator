@@ -37,7 +37,32 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         {
             var viewer = TxApplication.ViewersManager.GraphicViewer;
             var viewport = ViewportSize(viewer);
+            using (var raw = Render(viewer, viewport, width))
+            {
+                var image = BackgroundRemover.RemoveBackground(raw, out var cropRect);
+                return new ViewerCapture(viewer, image, cropRect, raw.Width / viewport.Width, raw.Height / viewport.Height);
+            }
+        }
 
+        /// <summary>
+        /// Where the displayed objects appear in the current view, as fractions of the viewer's width and height,
+        /// or null if nothing is displayed. Rendered small, as it only needs to be accurate to a fraction of a percent
+        /// </summary>
+        public static RectangleF? MeasureContent(int width = 600)
+        {
+            var viewer = TxApplication.ViewersManager.GraphicViewer;
+            using (var raw = Render(viewer, ViewportSize(viewer), width))
+            {
+                if (!(BackgroundRemover.FindContent(raw) is Rectangle content)) return null;
+                return new RectangleF((float)content.X / raw.Width, (float)content.Y / raw.Height, (float)content.Width / raw.Width, (float)content.Height / raw.Height);
+            }
+        }
+
+        /// <summary> The viewer's size in screen pixels </summary>
+        public static SizeF ViewportSize() => ViewportSize(TxApplication.ViewersManager.GraphicViewer);
+
+        static Bitmap Render(TxGraphicViewer viewer, SizeF viewport, int width)
+        {
             //The navigation cube and frame are drawn into rendered images, so hide them for the capture
             bool showCube = TxGraphicViewer.ShowNavigationCube, showFrame = TxGraphicViewer.ShowNavigationFrame;
             try
@@ -48,12 +73,7 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
 
                 //Rendered sizes are rounded down to a multiple of 4, so request one to keep the aspect ratio exact
                 var scale = width / viewport.Width;
-                var requested = new Size(RoundToMultipleOf4(viewport.Width * scale), RoundToMultipleOf4(viewport.Height * scale));
-                using (var raw = viewer.GetImage(requested))
-                {
-                    var image = BackgroundRemover.RemoveBackground(raw, out var cropRect);
-                    return new ViewerCapture(viewer, image, cropRect, raw.Width / viewport.Width, raw.Height / viewport.Height);
-                }
+                return viewer.GetImage(new Size(RoundToMultipleOf4(viewport.Width * scale), RoundToMultipleOf4(viewport.Height * scale)));
             }
             finally
             {
