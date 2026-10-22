@@ -70,10 +70,14 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
                 if (riser != null) lines.Add(new CommentLine("RISER", PartName(riser)));
                 return lines;
             }
-            string EoatTabName(string slideName, int position) => eoatIndices.Count > 1 ? $"{slideName} (EOAT {position + 1} of {eoatIndices.Count})" : slideName;
-
             //One slide per EOAT, showing only that EOAT. Without any, a single slide shows the robot as it is
             var eoatSlides = eoatIndices.Count > 0 ? eoatIndices.Select(i => (int?)i).ToList() : new List<int?> { null };
+            string EoatTabName(string slideName, int position)
+            {
+                if (!(eoatSlides[position] is int index)) return slideName;
+                var number = eoatIndices.Count > 1 ? $" {position + 1} of {eoatIndices.Count}" : string.Empty;
+                return $"{slideName} (EOAT{number}: {allEoat[index].Name})";
+            }
             for (int i = 0; i < eoatSlides.Count; i++)
             {
                 plan.Slides.Add(new SyncPoseSlide(job.ViewStates, EoatTabName("Sync Pose", i), eoatSlides[i], toolChanger != null, Comments(eoatSlides[i])));
