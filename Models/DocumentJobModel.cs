@@ -54,7 +54,7 @@ namespace GmRdsDocsGenerator.Models
                     SimObjects.CPCRestrictedZones = new TxObjectList<TxGroup>(categoriser.rob);
                     SimObjects.CPCRestrictedZonesCSC = new TxObjectList<TxGroup>(categoriser.robCSC);
                     SimObjects.CPCSharedZones = new TxObjectList<TxGroup>(categoriser.plc);
-                    SimObjects.CPCRestrictedZonesCSC = new TxObjectList<TxGroup>(categoriser.plcCSC);
+                    SimObjects.CPCSharedZonesCSC = new TxObjectList<TxGroup>(categoriser.plcCSC);
 
                     if (SimObjectRetrieval.GetRobotRestrictedVolume(SimObjectRetrieval.GetRobotContainer(robot)) is ITxObject restrictedVolume)
                     {
