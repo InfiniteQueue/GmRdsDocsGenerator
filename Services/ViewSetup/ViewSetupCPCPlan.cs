@@ -36,6 +36,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 .Concat(viewStateRegistry.Categories[ObjCategories.CPCSharedZonesCSC]);
 
             DisplayAll(allCPC);
+            foreach (var item in allCPC.OfType<ITxDisplayableObject>()) item.DisplayMode = TxDisplayMode.Shaded;
+
             DisplayAll(viewStateRegistry.Categories[ObjCategories.MainRobotContainers]);
             DisplayAll(viewStateRegistry.Categories[ObjCategories.MainDcs]);
 
