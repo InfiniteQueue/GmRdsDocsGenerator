@@ -1,0 +1,238 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using GmRdsDocsGenerator.Services;
+using GmRdsDocsGenerator.Services.DocumentGeneration;
+using GmRdsDocsGenerator.Services.ViewSetup;
+using Tecnomatix.Engineering;
+using static GmRdsDocsGenerator.Services.ViewSetup.ViewSetupBase;
+using ObjCategories = GmRdsDocsGenerator.Models.CategoryRegistry.ObjCategories;
+
+namespace GmRdsDocsGenerator.Models.DocumentPlan
+{
+    /// <summary>
+    /// The slides of one robot's RDS document, built from the job's category registry following the RDS form instructions:
+    /// which slides are needed, which views each one shows and the text printed on them
+    /// </summary>
+    internal class RdsDocumentPlan : ObservableObject
+    {
+        RdsDocumentPlan(DocumentJobModel job)
+        {
+            Job = job;
+        }
+
+        public DocumentJobModel Job { get; }
+        public MainDataModel MainData => Job.MainData;
+        ViewStateManager ViewStates => Job.ViewStates;
+
+        public List<SlidePlan> Slides { get; } = new List<SlidePlan>();
+
+        /// <summary> The slides overview, the header, then each slide's screenshots and information in document order </summary>
+        public List<IDocumentPlanTab> Tabs { get; } = new List<IDocumentPlanTab>();
+
+        private bool _dcsRequired;
+        /// <summary> Printed in the header. Defaults to whether the main robot has DCS objects or CPC zones </summary>
+        public bool DcsRequired { get => _dcsRequired; set => SetProperty(ref _dcsRequired, value); }
+
+        public string DefaultFileName => $"rds_{(string.IsNullOrWhiteSpace(MainData.RobotName) ? "robot" : MainData.RobotName.ToLowerInvariant())}.pptx";
+
+        #region Building
+
+        /// <summary> Requires the job's view state to have been generated, so its category registry is populated </summary>
+        public static RdsDocumentPlan Build(DocumentJobModel job)
+        {
+            var categories = job.ViewStates.Categories ?? throw new InvalidOperationException("The categories haven't been assigned yet. Generate the document view state first");
+            var container = categories[ObjCategories.MainRobotContainers].OfType<ITxObjectCollection>().FirstOrDefault()
+                ?? throw new InvalidOperationException("No main robot container has been categorised");
+            var robot = categories[ObjCategories.MainTxRobot].OfType<ITxRobot>().FirstOrDefault()
+                ?? container.GetAllDescendants(new TxTypeFilter(typeof(ITxRobot))).OfType<ITxRobot>().First();
+
+            var plan = new RdsDocumentPlan(job);
+            if (job.MainData.RevisionDate == default(DateTime)) job.MainData.RevisionDate = DateTime.Today;
+            if (job.MainData.RevisionNumber < 1) job.MainData.RevisionNumber = 1; //Releases start at 001
+
+            //The EOAT views index into GetEOAT, so keep those indices but skip anything not categorised as EOAT, e.g. the robot side of the toolchanger
+            var allEoat = SimObjectRetrieval.GetEOAT(container).ToList();
+            var eoatIndices = Enumerable.Range(0, allEoat.Count).Where(i => categories[ObjCategories.EOAT].Contains(allEoat[i])).ToList();
+            var toolChanger = categories[ObjCategories.MainRobotToolChanger].FirstOrDefault();
+            var riser = categories[ObjCategories.Risers].FirstOrDefault(x => SimObjectRetrieval.StepUpParents(x).Any(parent => parent == container));
+
+            List<CommentLine> Comments(int? eoatIndex)
+            {
+                var lines = new List<CommentLine>();
+                if (toolChanger != null) lines.Add(new CommentLine("ATI", PartName(toolChanger)));
+                if (eoatIndex is int index) lines.Add(new CommentLine("EOAT", PartName(allEoat[index])));
+                if (riser != null) lines.Add(new CommentLine("RISER", PartName(riser)));
+                return lines;
+            }
+            string EoatTabName(string slideName, int position) => eoatIndices.Count > 1 ? $"{slideName} (EOAT {position + 1} of {eoatIndices.Count})" : slideName;
+
+            //One slide per EOAT, showing only that EOAT. Without any, a single slide shows the robot as it is
+            var eoatSlides = eoatIndices.Count > 0 ? eoatIndices.Select(i => (int?)i).ToList() : new List<int?> { null };
+            for (int i = 0; i < eoatSlides.Count; i++)
+            {
+                plan.Slides.Add(new SyncPoseSlide(job.ViewStates, EoatTabName("Sync Pose", i), eoatSlides[i], toolChanger != null, Comments(eoatSlides[i])));
+            }
+            if (toolChanger != null)
+            {
+                for (int i = 0; i < eoatSlides.Count; i++)
+                {
+                    plan.Slides.Add(new ToolchangerSlide(job.ViewStates, EoatTabName("Toolchanger", i), eoatSlides[i], Comments(eoatSlides[i])));
+                }
+            }
+
+            plan.Slides.Add(new SingleScreenshotSlide("Restricted Space Envelope", "Restricted Space Envelope", "Restricted Space Envelope",
+                NewSetup<ViewSetupRestrictedSpaceEnvelope>(job.ViewStates)));
+
+            //The DCS slides are only required when DCS is used, but they're always planned so the user can include them
+            var zoneLabels = ZoneLabels(categories);
+            plan.DcsRequired = categories[ObjCategories.MainDcs].Any() || zoneLabels.Any();
+            var dcsSlides = new List<SlidePlan>
+            {
+                new DcsUserModelViewsSlide(job.ViewStates),
+                new DcsUserModelValuesSlide(job.ViewStates),
+                new SafeZonesSlide(job.ViewStates, zoneLabels),
+                SyncPoseSlideFor(job.ViewStates, robot),
+            };
+            for (int view = 1; view <= 3; view++)
+            {
+                var setup = NewSetup<ViewSetupCPCAngledIso>(job.ViewStates);
+                setup.ClockwiseTurns = view - 1; //A different side of the robot for each view
+                dcsSlides.Add(new SingleScreenshotSlide($"DCS SafeZones (ISO VIEW {view})", $"DCS SafeZones (ISO VIEW {view})", "CPC Angled Iso", setup));
+            }
+            foreach (var slide in dcsSlides) slide.Include = plan.DcsRequired;
+            plan.Slides.AddRange(dcsSlides);
+
+            plan.Slides.Add(new PlaceholderSlide("L10 RV Life Estimation", "Paste the image of the L10 RV analysis summary here"));
+
+            plan.Tabs.Add(new SlidesOverview(plan.Slides));
+            plan.Tabs.Add(new HeaderInfo(plan));
+            plan.Tabs.AddRange(plan.Slides.SelectMany(x => x.Tabs));
+            return plan;
+        }
+
+        /// <summary> Shared zones are PLC controlled and restricted zones are robot controlled, whether or not they're CSC zones </summary>
+        static List<ZoneLabel> ZoneLabels(CategoryRegistry categories)
+        {
+            var plcZones = categories[ObjCategories.CPCSharedZones].Concat(categories[ObjCategories.CPCSharedZonesCSC])
+                .Select(zone => new ZoneLabel(zone, ZoneTitle(zone), "PLC controlled"));
+            var robotZones = categories[ObjCategories.CPCRestrictedZones].Concat(categories[ObjCategories.CPCRestrictedZonesCSC])
+                .Select(zone => new ZoneLabel(zone, ZoneTitle(zone), "Robot controlled"));
+            return plcZones.Concat(robotZones).OrderBy(x => ZoneNumber(x.Zone) ?? int.MaxValue).ToList();
+        }
+
+        /// <summary> Zone number from names like "zone_08_diag_out", the same way CPCCategoriser reads it </summary>
+        static int? ZoneNumber(ITxObject zone)
+        {
+            foreach (var part in zone.Name.Split('_')) if (int.TryParse(part, out var number)) return number;
+            return null;
+        }
+
+        static string ZoneTitle(ITxObject zone) => ZoneNumber(zone) is int number ? $"Zone {number}" : zone.Name;
+
+        /// <summary> The DCS UFrame is UFrame 1 when the robot has it as a system frame (e.g. "uf1"), otherwise UFrame 0, the robot's base </summary>
+        static SafeZonesSyncPoseSlide SyncPoseSlideFor(ViewStateManager viewStates, ITxRobot robot)
+        {
+            var uframe1 = (robot as TxRobot)?.GetAllSystemFrames().OfType<TxFrame>()
+                .FirstOrDefault(x => Regex.IsMatch(x.Name, @"^u(ser)?_?f(rame)?_?0*1$", RegexOptions.IgnoreCase));
+            if (uframe1 != null) return new SafeZonesSyncPoseSlide(viewStates, uframe1, 1, $"Robot system frame \"{uframe1.Name}\"");
+            return new SafeZonesSyncPoseSlide(viewStates, robot as ITxLocatableObject, 0, "Robot base, as the robot has no UFrame 1 system frame");
+        }
+
+        /// <summary> The part's library file name (e.g. "MAB59569S"), falling back to its name in the study </summary>
+        static string PartName(ITxObject part)
+        {
+            var fileName = part is ITxStorable storable ? SimDataRetrieval.GetFileName(storable) : string.Empty;
+            return string.IsNullOrWhiteSpace(fileName) ? part.Name : fileName;
+        }
+
+        #endregion
+
+        #region Screenshots
+
+        /// <summary> Applies the screenshot's view setup, replacing the active view </summary>
+        public void SetUpView(ScreenshotPlan screenshot)
+        {
+            ViewStates.ActiveView = screenshot.Setup;
+        }
+
+        /// <summary> Captures the graphic viewer as it is now, including any adjustments the user made after setting up the view </summary>
+        public void Capture(ScreenshotPlan screenshot)
+        {
+            using (var capture = ViewerCapture.Take()) screenshot.SetImage(capture);
+        }
+
+        public void ReturnToDocumentView()
+        {
+            ViewStates.ActiveView = null;
+        }
+
+        /// <summary> Sets up and captures every screenshot of the included slides, then returns to the document view </summary>
+        public async Task CaptureAllAsync(IProgress<string> progress)
+        {
+            var screenshots = Slides.Where(x => x.Include).SelectMany(x => x.Screenshots).ToList();
+            try
+            {
+                for (int i = 0; i < screenshots.Count; i++)
+                {
+                    progress?.Report($"Capturing {screenshots[i].TabHeader} ({i + 1} of {screenshots.Count})");
+                    await Dispatcher.Yield(DispatcherPriority.Background); //Lets the progress text show before Process Simulate is busy again
+                    try
+                    {
+                        SetUpView(screenshots[i]);
+                        Capture(screenshots[i]);
+                    }
+                    catch (Exception ex)
+                    {
+                        screenshots[i].Status = $"Failed: {ex.Message}";
+                    }
+                }
+            }
+            finally
+            {
+                ReturnToDocumentView();
+            }
+            var failed = screenshots.Count(x => x.Png == null);
+            progress?.Report(failed == 0 ? $"Captured {screenshots.Count} screenshots" : $"Captured {screenshots.Count - failed} of {screenshots.Count} screenshots, see the tabs for errors");
+        }
+
+        #endregion
+
+        #region Export
+
+        public void Export(string path)
+        {
+            using (var document = PptxDocument.CreateFromTemplate(path))
+            {
+                document.SetTitle($"Robot Data Sheet {MainData.RobotName}");
+                document.FillHeader(HeaderTokens());
+                foreach (var slide in Slides.Where(x => x.Include)) slide.Compose(document.AddSlide());
+            }
+        }
+
+        /// <summary> Values for the {TOKENS} in the template's header layout </summary>
+        Dictionary<string, string> HeaderTokens()
+        {
+            return new Dictionary<string, string>
+            {
+                ["ROBOT_NAME"] = MainData.RobotName,
+                ["ROBOT_MODEL"] = MainData.RobotModel,
+                ["DCS_REQUIRED"] = DcsRequired ? "YES" : "NO",
+                ["DCS_VERSION"] = MainData.DCSVersion,
+                ["PLANT_NAME"] = MainData.PlantName,
+                ["SUPPLIER_NAME"] = MainData.SupplierName,
+                ["SUPPLIER_CONTACT"] = MainData.SupplierContact,
+                ["SUPPLIER_PHONE"] = MainData.SupplierPhone,
+                ["REVISION_DATE"] = MainData.RevisionDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+                ["REVISION_NUMBER"] = MainData.RevisionNumber.ToString("D3"),
+            };
+        }
+
+        #endregion
+    }
+}

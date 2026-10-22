@@ -44,5 +44,10 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
         {
             DebugClasses.DebugMethods.SelectAll();
         }
+
+        private void btnRefreshPowerpointGen_Click(object sender, RoutedEventArgs e)
+        {
+            if (Model != null) ctrlPowerpointGenerator.InitialiseAsync(Model);
+        }
     }
 }

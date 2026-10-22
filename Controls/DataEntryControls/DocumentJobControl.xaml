@@ -38,9 +38,18 @@
             <TabItem Header="Activate Views">
                 <ActionControls:ViewSetupControl DataContext="{Binding ViewStates}"/>
             </TabItem>
+            <TabItem Header="Document">
+                <ActionControls:DocumentGeneratorControl DataContext="{Binding DataContext, ElementName=ctrlDocumentJob}"/>
+            </TabItem>
             <!--Only shown when a debugger is attached; checked once when the control loads-->
             <TabItem Header="Debug Categories" Visibility="{Binding Source={x:Static diag:Debugger.IsAttached}, Converter={StaticResource BoolToVisibility}}">
                 <DebugClasses:DebugCategoryViewControl DataContext="{Binding DataContext, ElementName=ctrlDocumentJob}"/>
+            </TabItem>
+            <TabItem Header="Powerpoint Generator">
+                <DockPanel LastChildFill="True">
+                    <Button Content="Refresh" x:Name="btnRefreshPowerpointGen" Click="btnRefreshPowerpointGen_Click"/>
+                    <ActionControls:DocumentGeneratorControl x:Name="ctrlPowerpointGenerator"/>
+                </DockPanel>
             </TabItem>
         </TabControl>
     </Grid>

@@ -1,0 +1,246 @@
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using GmRdsDocsGenerator.Services.DocumentGeneration;
+using GmRdsDocsGenerator.Services.ViewSetup;
+using Tecnomatix.Engineering;
+using static GmRdsDocsGenerator.Services.DocumentGeneration.RdsSlideLayout;
+using static GmRdsDocsGenerator.Services.ViewSetup.ViewSetupBase;
+
+namespace GmRdsDocsGenerator.Models.DocumentPlan
+{
+    /// <summary> EOAT iso and rear iso views, with the robot side of the toolchanger in the top right when there is one </summary>
+    internal class SyncPoseSlide : SlidePlan
+    {
+        static readonly RectangleF IsoRegion = Region(0.10f, 1.12f, 4.95f, 5.85f);
+        static readonly RectangleF ToolChangerRegion = Region(8.15f, 0.75f, 9.95f, 2.45f);
+        static readonly RectangleF RearRegion = Region(5.05f, 1.12f, 9.90f, 5.85f);
+        //With a toolchanger picture in the top right, the rear view goes either to its left or below it, whichever lets it be larger
+        static readonly RectangleF RearRegionLeftOfToolChanger = Region(5.05f, 1.12f, 8.10f, 5.85f);
+        static readonly RectangleF RearRegionBelowToolChanger = Region(5.05f, 2.50f, 9.90f, 5.85f);
+
+        /// <param name="eoatIndex"> Index into SimObjectRetrieval.GetEOAT of the only EOAT shown, or null to show all of them </param>
+        public SyncPoseSlide(ViewStateManager viewStates, string tabName, int? eoatIndex, bool hasToolChanger, IEnumerable<CommentLine> comments)
+            : base("SYNCHRONIZED POSE WITH EOAT MOUNTING", tabName)
+        {
+            var iso = NewSetup<ViewSetupEOATIso>(viewStates);
+            iso.EOATIndex = eoatIndex;
+            Iso = AddScreenshot("EOAT Iso", iso);
+
+            var rearIso = NewSetup<ViewSetupEOATRearIso>(viewStates);
+            rearIso.EOATIndex = eoatIndex;
+            RearIso = AddScreenshot("EOAT Rear Iso", rearIso);
+
+            if (hasToolChanger) ToolChangerFront = AddScreenshot("Toolchanger Front", NewSetup<ViewSetupToolchangerFront>(viewStates));
+
+            Comments = new CommentsInfo(this, comments);
+        }
+
+        public ScreenshotPlan Iso { get; }
+        public ScreenshotPlan RearIso { get; }
+        public ScreenshotPlan ToolChangerFront { get; }
+        public CommentsInfo Comments { get; }
+
+        public override IEnumerable<IDocumentPlanTab> InfoTabs => new[] { Comments };
+
+        public override void Compose(PptxSlide slide)
+        {
+            AddTitle(slide, Title);
+            PlaceScreenshot(slide, Iso, IsoRegion);
+
+            var rearRegion = RearRegion;
+            if (ToolChangerFront != null)
+            {
+                PlaceScreenshot(slide, ToolChangerFront, ToolChangerRegion);
+                rearRegion = RearRegionLeftOfToolChanger;
+                if (RearIso.Png != null && Area(Fit(RearIso, RearRegionBelowToolChanger)) > Area(Fit(RearIso, RearRegionLeftOfToolChanger))) rearRegion = RearRegionBelowToolChanger;
+            }
+            PlaceScreenshot(slide, RearIso, rearRegion);
+
+            AddCommentsBox(slide, Comments.GetText());
+        }
+
+        static float Area(RectangleF rect) => rect.Width * rect.Height;
+    }
+
+    /// <summary> The robot side of the toolchanger on the left and the EOAT mounted on it on the right </summary>
+    internal class ToolchangerSlide : SlidePlan
+    {
+        static readonly RectangleF ToolChangerRegion = Region(0.10f, 1.12f, 4.95f, 5.85f);
+        static readonly RectangleF EoatRegion = Region(5.05f, 1.12f, 9.90f, 5.85f);
+
+        /// <param name="eoatIndex"> Index into SimObjectRetrieval.GetEOAT of the EOAT shown on the right, or null to leave it out </param>
+        public ToolchangerSlide(ViewStateManager viewStates, string tabName, int? eoatIndex, IEnumerable<CommentLine> comments)
+            : base("Toolchanger", tabName)
+        {
+            ToolChangerIso = AddScreenshot("Toolchanger Iso", NewSetup<ViewSetupToolchangerIso>(viewStates));
+            if (eoatIndex is int index)
+            {
+                var eoat = NewSetup<ViewSetupEOATIndividual>(viewStates);
+                eoat.EOATIndex = index;
+                Eoat = AddScreenshot("EOAT Individual", eoat);
+            }
+            Comments = new CommentsInfo(this, comments);
+        }
+
+        public ScreenshotPlan ToolChangerIso { get; }
+        public ScreenshotPlan Eoat { get; }
+        public CommentsInfo Comments { get; }
+
+        public override IEnumerable<IDocumentPlanTab> InfoTabs => new[] { Comments };
+
+        public override void Compose(PptxSlide slide)
+        {
+            AddTitle(slide, Title);
+            PlaceScreenshot(slide, ToolChangerIso, ToolChangerRegion);
+            if (Eoat != null) PlaceScreenshot(slide, Eoat, EoatRegion);
+            AddCommentsBox(slide, Comments.GetText());
+        }
+    }
+
+    /// <summary> A title and one large screenshot, e.g. the restricted space envelope and the angled SafeZones views </summary>
+    internal class SingleScreenshotSlide : SlidePlan
+    {
+        static readonly RectangleF ScreenshotRegion = Region(0.40f, 1.12f, 9.60f, 7.45f);
+
+        public SingleScreenshotSlide(string title, string tabName, string screenshotName, ViewSetupBase setup) : base(title, tabName)
+        {
+            Screenshot = AddScreenshot(screenshotName, setup);
+        }
+
+        public ScreenshotPlan Screenshot { get; }
+
+        public override void Compose(PptxSlide slide)
+        {
+            AddTitle(slide, Title);
+            PlaceScreenshot(slide, Screenshot, ScreenshotRegion);
+        }
+    }
+
+    /// <summary> DCS top view top left, side view bottom left and a large iso view on the right </summary>
+    internal class DcsUserModelViewsSlide : SlidePlan
+    {
+        static readonly RectangleF TopRegion = Region(0.05f, 1.12f, 4.60f, 3.15f);
+        static readonly RectangleF SideRegion = Region(0.05f, 3.20f, 4.60f, 7.45f);
+        /// <summary> Shared with the User Model Values slide, which shows the same view in the same place </summary>
+        public static readonly RectangleF IsoRegion = Region(4.65f, 1.12f, 9.95f, 5.75f);
+
+        public DcsUserModelViewsSlide(ViewStateManager viewStates) : base("DCS User Model Views", "DCS User Model Views")
+        {
+            Top = AddScreenshot("DCS Top", NewSetup<ViewSetupDcsTop>(viewStates));
+            Side = AddScreenshot("DCS Side", NewSetup<ViewSetupDcsSide>(viewStates));
+            Iso = AddScreenshot("DCS Iso", NewSetup<ViewSetupDcsIso>(viewStates));
+        }
+
+        public ScreenshotPlan Top { get; }
+        public ScreenshotPlan Side { get; }
+        public ScreenshotPlan Iso { get; }
+
+        public override void Compose(PptxSlide slide)
+        {
+            AddTitle(slide, Title);
+            PlaceScreenshot(slide, Top, TopRegion);
+            PlaceScreenshot(slide, Side, SideRegion);
+            PlaceScreenshot(slide, Iso, IsoRegion);
+        }
+    }
+
+    /// <summary> The DCS iso view, with space bottom left for the user to paste the User Model values from dcs_zone.csv </summary>
+    internal class DcsUserModelValuesSlide : SlidePlan
+    {
+        static readonly RectangleF ValuesRegion = Region(0.13f, 5.85f, 7.45f, 7.40f);
+
+        public DcsUserModelValuesSlide(ViewStateManager viewStates) : base("DCS User Model Values", "DCS User Model Values")
+        {
+            Iso = AddScreenshot("DCS Iso", NewSetup<ViewSetupDcsIso>(viewStates));
+        }
+
+        public ScreenshotPlan Iso { get; }
+
+        public override void Compose(PptxSlide slide)
+        {
+            AddTitle(slide, Title);
+            PlaceScreenshot(slide, Iso, DcsUserModelViewsSlide.IsoRegion);
+            AddPlaceholder(slide, ValuesRegion, "Paste the User Model values from dcs_zone.csv here (rounded to the nearest mm)");
+        }
+    }
+
+    /// <summary> Top view of the CPC zones at the start pose, with a label and arrow for each zone </summary>
+    internal class SafeZonesSlide : SlidePlan
+    {
+        //Leaves bands above and below for the labels
+        static readonly RectangleF ScreenshotRegion = Region(0.15f, TopLabelBand.Bottom + 0.05f, 9.85f, BottomLabelBand.Top - 0.05f);
+
+        public SafeZonesSlide(ViewStateManager viewStates, IEnumerable<ZoneLabel> labels) : base("DCS SafeZones", "DCS SafeZones")
+        {
+            var setup = NewSetup<ViewSetupCPCPlan>(viewStates);
+            setup.SyncPose = false;
+            Screenshot = AddScreenshot("CPC Plan", setup);
+            ZoneLabels = new ZoneLabelsInfo(this, labels);
+            Screenshot.Captured += ZoneLabels.UpdateAnchors;
+        }
+
+        public ScreenshotPlan Screenshot { get; }
+        public ZoneLabelsInfo ZoneLabels { get; }
+
+        public override IEnumerable<IDocumentPlanTab> InfoTabs => new[] { ZoneLabels };
+
+        public override void Compose(PptxSlide slide)
+        {
+            AddTitle(slide, Title);
+            var picture = PlaceScreenshot(slide, Screenshot, ScreenshotRegion);
+            AddZoneLabels(slide, picture, ZoneLabels.Labels);
+        }
+    }
+
+    /// <summary> Top view of the CPC zones at the home (synchronized) pose, with the synchronize position and the DCS UFrame orientation </summary>
+    internal class SafeZonesSyncPoseSlide : SlidePlan
+    {
+        //Leaves the bottom left corner for the UFrame graphic
+        static readonly RectangleF ScreenshotRegion = Region(1.15f, 1.12f, 9.90f, 7.45f);
+        static readonly PointF UFrameOrigin = new PointF(0.45f, 6.45f);
+
+        /// <param name="uframe"> Frame whose axes are drawn in the UFrame graphic </param>
+        public SafeZonesSyncPoseSlide(ViewStateManager viewStates, ITxLocatableObject uframe, int uframeNumber, string uframeDescription)
+            : base("DCS SafeZones (Sync Pose)", "DCS SafeZones (Sync Pose)")
+        {
+            var setup = NewSetup<ViewSetupCPCPlan>(viewStates);
+            setup.SyncPose = true;
+            Screenshot = AddScreenshot("CPC Plan (Sync Pose)", setup);
+            SyncPose = new SyncPoseInfo(this, uframe, uframeNumber, uframeDescription);
+            Screenshot.Captured += SyncPose.UpdateAxes;
+        }
+
+        public ScreenshotPlan Screenshot { get; }
+        public SyncPoseInfo SyncPose { get; }
+
+        public override IEnumerable<IDocumentPlanTab> InfoTabs => new[] { SyncPose };
+
+        public override void Compose(PptxSlide slide)
+        {
+            AddTitle(slide, Title);
+            AddSynchronizePosition(slide, SyncPose.SynchronizePosition);
+            PlaceScreenshot(slide, Screenshot, ScreenshotRegion);
+            if (SyncPose.ShowUFrame) AddUFrameOrientation(slide, UFrameOrigin, SyncPose.XAxisAngle, SyncPose.YAxisAngle, SyncPose.UFrameNumber);
+        }
+    }
+
+    /// <summary> A title and a space for the user to paste an image made outside Process Simulate </summary>
+    internal class PlaceholderSlide : SlidePlan
+    {
+        static readonly RectangleF PlaceholderRegion = Region(0.30f, 2.40f, 9.70f, 4.60f);
+
+        readonly string placeholderText;
+
+        public PlaceholderSlide(string title, string placeholderText) : base(title, title)
+        {
+            this.placeholderText = placeholderText;
+        }
+
+        public override void Compose(PptxSlide slide)
+        {
+            AddTitle(slide, Title);
+            AddPlaceholder(slide, PlaceholderRegion, placeholderText);
+        }
+    }
+}
