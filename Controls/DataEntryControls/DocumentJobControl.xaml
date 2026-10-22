@@ -47,7 +47,6 @@
             </TabItem>
             <TabItem Header="Powerpoint Generator">
                 <DockPanel LastChildFill="True">
-                    <Button Content="Refresh" x:Name="btnRefreshPowerpointGen" Click="btnRefreshPowerpointGen_Click"/>
                     <ActionControls:DocumentGeneratorControl x:Name="ctrlPowerpointGenerator"/>
                 </DockPanel>
             </TabItem>
