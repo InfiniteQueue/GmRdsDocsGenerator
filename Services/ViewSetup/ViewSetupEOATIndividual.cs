@@ -32,7 +32,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             var robotEquipment = viewStateRegistry.Categories[Models.CategoryRegistry.ObjCategories.MainRobotContainers].FirstOrDefault();
 
-            var eoat = SimObjectRetrieval.GetEOAT((ITxObjectCollection)robotEquipment).ToArray()[EOATIndex];
+            var allEoat = SimObjectRetrieval.GetEOAT((ITxObjectCollection)robotEquipment).ToArray();
+            var eoat = allEoat[EOATIndex];
             ((ITxDisplayableObject)eoat).Display();
 
             BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
@@ -43,6 +44,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             var disp = (ITxDisplayableObject)robotEquipment;
             disp.Display();
             disp.RestoreColor();
+            //EOAT inside the robot container are shown along with it, so hide the others again
+            BlankAll(OtherEoat(allEoat, EOATIndex));
 
 
             BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));

@@ -66,6 +66,17 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             viewStateRegistry.Categories.ApplyCategoryColor(category);
         }
 
+        /// <summary>
+        /// The EOAT to hide when only the one at eoatIndex in allEoat should be shown. Only objects categorised as EOAT are hidden,
+        /// as GetEOAT can also return e.g. the robot side of a toolchanger
+        /// </summary>
+        protected IEnumerable<ITxObject> OtherEoat(IList<ITxDevice> allEoat, int? eoatIndex)
+        {
+            if (!(eoatIndex is int index)) return Enumerable.Empty<ITxObject>();
+            var categorisedEoat = viewStateRegistry.Categories[CategoryRegistry.ObjCategories.EOAT].ToList();
+            return allEoat.Where((x, i) => i != index && categorisedEoat.Contains(x)).ToList();
+        }
+
         protected void HideCables()
         {
             foreach (var item in TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxCable))).OfType<TxCable>())
