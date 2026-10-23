@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -173,6 +174,7 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
             {
                 Plan.Export(dialog.FileName);
                 txtStatus.Text = $"Exported {Path.GetFileName(dialog.FileName)}";
+                Process.Start(dialog.FileName);
             }
             catch (IOException ex)
             {
