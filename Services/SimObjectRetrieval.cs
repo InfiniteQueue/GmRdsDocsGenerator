@@ -66,7 +66,7 @@ namespace GmRdsDocsGenerator.Services
         }
 
         /// <summary> Returns attachments, and attachments of those objects or any of their children recursively </summary>
-        public static IEnumerable<ITxObject> GetAllAttachmentDescendants(ITxLocatableObject rootObject)
+        public static IEnumerable<ITxObject> GetAllAttachmentDescendants(ITxLocatableObject rootObject) //Todo: run distinct on this
         {
             var attachments = rootObject.GetDirectAttachmentDescendants(new TxNoTypeFilter());
 
@@ -178,7 +178,7 @@ namespace GmRdsDocsGenerator.Services
                 .SelectMany(x => GetAllAttachmentDescendants(x))
                 .OfType<ITxStorable>()
                 .Where(x => SimDataRetrieval.GetFilePath(x).IndexOf("TOOLCHANGERS", StringComparison.OrdinalIgnoreCase) >= 0)
-                .OfType<ITxComponent>();
+                .OfType<ITxComponent>().Distinct();
 
             var multiFrameToolChangers = toolChangers.Where(x => ((ITxObjectCollection)x).GetDirectDescendants(new TxTypeFilter(typeof(TxFrame))).Count > 1);
 
@@ -188,7 +188,7 @@ namespace GmRdsDocsGenerator.Services
             }
             else
             {
-                var pinToolChanger = multiFrameToolChangers.FirstOrDefault(x => ((ITxObjectCollection)x).GetDirectDescendants(new TxTypeFilter(typeof(TxFrame))).Any(y => y.Name.ToLower().Contains("pin")));
+                var pinToolChanger = multiFrameToolChangers.FirstOrDefault(x => ((ITxObjectCollection)x).GetDirectDescendants(new TxTypeFilter(typeof(TxFrame))).Any(y => y.Name.ToLower().Contains("pin"))) ?? multiFrameToolChangers.FirstOrDefault();
                 robotSideToolchanger = pinToolChanger;
                 eoatSideToolChanger = new TxObjectList<ITxComponent>(toolChangers.Where( x => x != pinToolChanger));
             }
