@@ -28,9 +28,9 @@
         <DataTemplate DataType="{x:Type Plan:ScreenshotPlan}">
             <DockPanel Margin="4">
                 <WrapPanel DockPanel.Dock="Top">
-                    <Button Content="Set up view" Click="SetUpView_Click" ToolTip="Applies this view's setup again, so it can be adjusted in Process Simulate"/>
-                    <Button Content="Take new screenshot" Click="TakeScreenshot_Click" ToolTip="Replaces the screenshot with the graphic viewer as it is now"/>
-                    <Button Content="Set up and take screenshot" Click="SetUpAndTakeScreenshot_Click"/>
+                    <Button Content="Set up view" Click="SetUpView_Click" ToolTip="Applies this view's setup again, so it can be adjusted in Process Simulate. Forgets any saved camera"/>
+                    <Button Content="Take new screenshot" Click="TakeScreenshot_Click" ToolTip="Replaces the screenshot with the graphic viewer as it is now, and saves the camera for Take all screenshots"/>
+                    <Button Content="Set up and take screenshot" Click="SetUpAndTakeScreenshot_Click" ToolTip="Applies this view's setup and replaces the screenshot. Forgets any saved camera"/>
                     <StackPanel Orientation="Horizontal" Visibility="{Binding HasClockwiseTurns, Converter={StaticResource BoolToVisibility}}">
                         <Label Content="Clockwise turns:" VerticalAlignment="Center"/>
                         <ComboBox ItemsSource="{Binding ClockwiseTurnOptions}" SelectedItem="{Binding ClockwiseTurns}" VerticalAlignment="Center" MinWidth="40"/>

@@ -182,10 +182,26 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             ViewStates.ActiveView = screenshot.Setup;
         }
 
+        /// <summary> Applies the screenshot's view setup with its own camera, forgetting any camera saved from a manual screenshot </summary>
+        public void SetUpViewWithSetupCamera(ScreenshotPlan screenshot)
+        {
+            screenshot.SavedCamera = null;
+            SetUpView(screenshot);
+        }
+
         /// <summary> Captures the graphic viewer as it is now, including any adjustments the user made after setting up the view </summary>
         public void Capture(ScreenshotPlan screenshot)
         {
             using (var capture = ViewerCapture.Take(region: screenshot.Setup.CaptureRegion(TxApplication.ViewersManager.GraphicViewer))) screenshot.SetImage(capture);
+        }
+
+        /// <summary> Captures the graphic viewer as it is now, and saves the camera so Take all screenshots captures from the same place </summary>
+        public void CaptureAndSaveCamera(ScreenshotPlan screenshot)
+        {
+            var camera = CameraState.Read(TxApplication.ViewersManager.GraphicViewer);
+            Capture(screenshot);
+            screenshot.SavedCamera = camera;
+            screenshot.Status += ", camera saved";
         }
 
         public void ReturnToDocumentView()
@@ -206,7 +222,13 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
                     try
                     {
                         SetUpView(screenshots[i]);
-                        Capture(screenshots[i]);
+                        if (screenshots[i].SavedCamera is CameraState camera)
+                        {
+                            camera.Apply(TxApplication.ViewersManager.GraphicViewer);
+                            Capture(screenshots[i]);
+                            screenshots[i].Status += ", from the saved camera";
+                        }
+                        else Capture(screenshots[i]);
                     }
                     catch (Exception ex)
                     {

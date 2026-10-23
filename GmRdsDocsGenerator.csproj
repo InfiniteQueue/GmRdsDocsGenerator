@@ -197,6 +197,7 @@
     <Compile Include="Services\DocumentGeneration\PptxDocument.cs" />
     <Compile Include="Services\DocumentGeneration\PptxSlide.cs" />
     <Compile Include="Services\DocumentGeneration\RdsSlideLayout.cs" />
+    <Compile Include="Services\DocumentGeneration\CameraState.cs" />
     <Compile Include="Services\DocumentGeneration\ViewerCapture.cs" />
     <Compile Include="Models\CategoryRegistry.cs" />
     <Compile Include="Models\DocumentJobModel.cs" />

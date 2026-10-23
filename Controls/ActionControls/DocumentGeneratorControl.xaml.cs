@@ -146,17 +146,17 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
 
         private void SetUpView_Click(object sender, RoutedEventArgs e)
         {
-            RunScreenshotAction(sender, x => Plan.SetUpView(x), "view set up, adjust it in Process Simulate then take a new screenshot");
+            RunScreenshotAction(sender, x => Plan.SetUpViewWithSetupCamera(x), "view set up, adjust it in Process Simulate then take a new screenshot");
         }
 
         private void TakeScreenshot_Click(object sender, RoutedEventArgs e)
         {
-            RunScreenshotAction(sender, x => Plan.Capture(x), "screenshot replaced");
+            RunScreenshotAction(sender, x => Plan.CaptureAndSaveCamera(x), "screenshot replaced and camera saved for Take all screenshots");
         }
 
         private void SetUpAndTakeScreenshot_Click(object sender, RoutedEventArgs e)
         {
-            RunScreenshotAction(sender, x => { Plan.SetUpView(x); Plan.Capture(x); }, "screenshot replaced");
+            RunScreenshotAction(sender, x => { Plan.SetUpViewWithSetupCamera(x); Plan.Capture(x); }, "screenshot replaced");
         }
 
         private void Export_Click(object sender, RoutedEventArgs e)

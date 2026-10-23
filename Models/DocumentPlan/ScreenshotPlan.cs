@@ -52,6 +52,9 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         private BitmapSource _preview;
         public BitmapSource Preview { get => _preview; private set => SetProperty(ref _preview, value); }
 
+        /// <summary> Camera from the last screenshot taken manually, which Take all screenshots uses in place of the setup's. Null to use the setup's </summary>
+        public CameraState SavedCamera { get; set; }
+
         private string _status = "Not captured";
         public string Status { get => _status; set => SetProperty(ref _status, value); }
 
@@ -88,6 +91,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             //The earlier setup has the options changed on it and anything it worked out when the view was set up, e.g. where to crop
             Setup = screenshot.Setup;
             OnPropertyChanged(nameof(ClockwiseTurns));
+            SavedCamera = screenshot.SavedCamera;
             PixelWidth = screenshot.PixelWidth;
             PixelHeight = screenshot.PixelHeight;
             Png = screenshot.Png;
