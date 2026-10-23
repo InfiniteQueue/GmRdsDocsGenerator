@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using GmRdsDocsGenerator.Models;
 using GmRdsDocsGenerator.Models.DocumentPlan;
 using Microsoft.Win32;
@@ -64,6 +65,7 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
                 return;
             }
             var selected = lstTabs.SelectedItem as IDocumentPlanTab;
+            var previewed = (ctlContent.Content as SlidePreview)?.Slide;
             var previous = Plan;
             if (previous != null) plan.KeepStateFrom(previous);
             Plan = plan;
@@ -71,8 +73,12 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
             var tabs = new ListCollectionView(Plan.Tabs);
             tabs.GroupDescriptions.Add(new PropertyGroupDescription(nameof(IDocumentPlanTab.Slide)));
             lstTabs.ItemsSource = tabs;
-            lstTabs.SelectedItem = Plan.Tabs.FirstOrDefault(x => selected != null && x.GetType() == selected.GetType() && x.Name == selected.Name && x.Slide?.Key == selected.Slide?.Key)
-                ?? Plan.Tabs.FirstOrDefault();
+            if (previewed != null && Plan.Slides.FirstOrDefault(x => x.Key == previewed.Key) is SlidePlan slide) ShowSlidePreview(slide);
+            else
+            {
+                lstTabs.SelectedItem = Plan.Tabs.FirstOrDefault(x => selected != null && x.GetType() == selected.GetType() && x.Name == selected.Name && x.Slide?.Key == selected.Slide?.Key)
+                    ?? Plan.Tabs.FirstOrDefault();
+            }
             if (previous != null) txtStatus.Text = "Slides updated from the categories";
             UpdateActions();
         }
@@ -102,6 +108,8 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
                 pnlActions.IsEnabled = true;
                 pnlPlan.IsEnabled = true;
                 UpdateActions();
+                //Screenshots taken while the preview was shown change where their pictures and the zone labels go
+                if (ctlContent.Content is SlidePreview preview) ShowSlidePreview(preview.Slide);
             }
             if (planOutdated)
             {
@@ -115,6 +123,39 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
             var hasPlan = Plan != null;
             btnDocumentView.IsEnabled = hasPlan;
             btnExport.IsEnabled = hasPlan;
+        }
+
+        /// <summary> Shows the tab or slide preview, highlighting the slide's heading while its preview is shown </summary>
+        void ShowContent(object content)
+        {
+            if (ctlContent.Content is SlidePreview shown) shown.Slide.IsPreviewed = false;
+            if (content is SlidePreview preview) preview.Slide.IsPreviewed = true;
+            ctlContent.Content = content;
+        }
+
+        /// <summary> Shows the slide's preview in place of a tab. No tab is selected meanwhile, so clicking any of them returns to it </summary>
+        void ShowSlidePreview(SlidePlan slide)
+        {
+            lstTabs.SelectedItem = null;
+            ShowContent(Plan.Preview(slide));
+        }
+
+        private void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            //Nothing is selected while a slide preview is shown, and briefly while the plan's tabs are replaced
+            if (lstTabs.SelectedItem != null) ShowContent(lstTabs.SelectedItem);
+        }
+
+        private void SlideHeading_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is CollectionViewGroup group && group.Name is SlidePlan slide && Plan != null) ShowSlidePreview(slide);
+        }
+
+        private void PreviewElement_Click(object sender, RoutedEventArgs e)
+        {
+            if (!((sender as FrameworkElement)?.DataContext is SlidePreviewElement element) || element.Tab == null) return;
+            lstTabs.SelectedItem = element.Tab;
+            lstTabs.ScrollIntoView(element.Tab);
         }
 
         void RunScreenshotAction(object sender, Action<ScreenshotPlan> action, string doneMessage)

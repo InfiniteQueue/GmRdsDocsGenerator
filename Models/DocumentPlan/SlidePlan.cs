@@ -66,6 +66,13 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             }
         }
 
+        private bool _isPreviewed;
+        /// <summary> Whether DocumentGeneratorControl is showing the slide's preview, which highlights the slide's heading </summary>
+        public bool IsPreviewed { get => _isPreviewed; set => SetProperty(ref _isPreviewed, value); }
+
         public abstract void Compose(PptxSlide slide);
+
+        /// <summary> Roughly what Compose puts on the slide, in drawing order </summary>
+        public abstract IEnumerable<SlidePreviewElement> PreviewElements();
     }
 }

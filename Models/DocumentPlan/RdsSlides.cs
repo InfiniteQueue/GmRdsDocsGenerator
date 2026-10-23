@@ -47,17 +47,25 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         {
             AddTitle(slide, Title);
             PlaceScreenshot(slide, Iso, IsoRegion);
-
-            var rearRegion = RearRegion;
-            if (ToolChangerFront != null)
-            {
-                PlaceScreenshot(slide, ToolChangerFront, ToolChangerRegion);
-                rearRegion = RearRegionLeftOfToolChanger;
-                if (RearIso.Png != null && Area(Fit(RearIso, RearRegionBelowToolChanger)) > Area(Fit(RearIso, RearRegionLeftOfToolChanger))) rearRegion = RearRegionBelowToolChanger;
-            }
-            PlaceScreenshot(slide, RearIso, rearRegion);
-
+            if (ToolChangerFront != null) PlaceScreenshot(slide, ToolChangerFront, ToolChangerRegion);
+            PlaceScreenshot(slide, RearIso, RearIsoRegion());
             AddCommentsBox(slide, Comments.GetText());
+        }
+
+        public override IEnumerable<SlidePreviewElement> PreviewElements()
+        {
+            yield return PreviewTitle(Title);
+            yield return PreviewScreenshot(Iso, IsoRegion);
+            if (ToolChangerFront != null) yield return PreviewScreenshot(ToolChangerFront, ToolChangerRegion);
+            yield return PreviewScreenshot(RearIso, RearIsoRegion());
+            foreach (var element in PreviewCommentsBox(Comments)) yield return element;
+        }
+
+        RectangleF RearIsoRegion()
+        {
+            if (ToolChangerFront == null) return RearRegion;
+            if (RearIso.Png != null && Area(Fit(RearIso, RearRegionBelowToolChanger)) > Area(Fit(RearIso, RearRegionLeftOfToolChanger))) return RearRegionBelowToolChanger;
+            return RearRegionLeftOfToolChanger;
         }
 
         static float Area(RectangleF rect) => rect.Width * rect.Height;
@@ -96,6 +104,14 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             if (Eoat != null) PlaceScreenshot(slide, Eoat, EoatRegion);
             AddCommentsBox(slide, Comments.GetText());
         }
+
+        public override IEnumerable<SlidePreviewElement> PreviewElements()
+        {
+            yield return PreviewTitle(Title);
+            yield return PreviewScreenshot(ToolChangerIso, ToolChangerRegion);
+            if (Eoat != null) yield return PreviewScreenshot(Eoat, EoatRegion);
+            foreach (var element in PreviewCommentsBox(Comments)) yield return element;
+        }
     }
 
     /// <summary> A title and one large screenshot, e.g. the restricted space envelope and the angled SafeZones views </summary>
@@ -114,6 +130,12 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         {
             AddTitle(slide, Title);
             PlaceScreenshot(slide, Screenshot, ScreenshotRegion);
+        }
+
+        public override IEnumerable<SlidePreviewElement> PreviewElements()
+        {
+            yield return PreviewTitle(Title);
+            yield return PreviewScreenshot(Screenshot, ScreenshotRegion);
         }
     }
 
@@ -143,12 +165,21 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             PlaceScreenshot(slide, Side, SideRegion);
             PlaceScreenshot(slide, Iso, IsoRegion);
         }
+
+        public override IEnumerable<SlidePreviewElement> PreviewElements()
+        {
+            yield return PreviewTitle(Title);
+            yield return PreviewScreenshot(Top, TopRegion);
+            yield return PreviewScreenshot(Side, SideRegion);
+            yield return PreviewScreenshot(Iso, IsoRegion);
+        }
     }
 
     /// <summary> The DCS iso view, with space bottom left for the user to paste the User Model values from dcs_zone.csv </summary>
     internal class DcsUserModelValuesSlide : SlidePlan
     {
         static readonly RectangleF ValuesRegion = Region(0.13f, 5.85f, 7.45f, 7.40f);
+        const string ValuesPlaceholder = "Paste the User Model values from dcs_zone.csv here (rounded to the nearest mm)";
 
         public DcsUserModelValuesSlide(ViewStateManager viewStates) : base("DCS User Model Values", "DCS User Model Values")
         {
@@ -161,7 +192,14 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         {
             AddTitle(slide, Title);
             PlaceScreenshot(slide, Iso, DcsUserModelViewsSlide.IsoRegion);
-            AddPlaceholder(slide, ValuesRegion, "Paste the User Model values from dcs_zone.csv here (rounded to the nearest mm)");
+            AddPlaceholder(slide, ValuesRegion, ValuesPlaceholder);
+        }
+
+        public override IEnumerable<SlidePreviewElement> PreviewElements()
+        {
+            yield return PreviewTitle(Title);
+            yield return PreviewScreenshot(Iso, DcsUserModelViewsSlide.IsoRegion);
+            yield return new PlaceholderPreview(ValuesRegion, ValuesPlaceholder);
         }
     }
 
@@ -190,6 +228,13 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             AddTitle(slide, Title);
             var picture = PlaceScreenshot(slide, Screenshot, ScreenshotRegion);
             AddZoneLabels(slide, picture, ZoneLabels.Labels);
+        }
+
+        public override IEnumerable<SlidePreviewElement> PreviewElements()
+        {
+            yield return PreviewTitle(Title);
+            yield return PreviewScreenshot(Screenshot, ScreenshotRegion);
+            foreach (var element in PreviewZoneLabels(PictureBounds(Screenshot, ScreenshotRegion), ZoneLabels)) yield return element;
         }
     }
 
@@ -223,6 +268,17 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             PlaceScreenshot(slide, Screenshot, ScreenshotRegion);
             if (SyncPose.ShowUFrame) AddUFrameOrientation(slide, UFrameRegion, SyncPose.XAxisAngle, SyncPose.YAxisAngle, SyncPose.UFrameNumber);
         }
+
+        public override IEnumerable<SlidePreviewElement> PreviewElements()
+        {
+            yield return PreviewTitle(Title);
+            yield return PreviewSynchronizePosition(SyncPose);
+            yield return PreviewScreenshot(Screenshot, ScreenshotRegion);
+            if (SyncPose.ShowUFrame)
+            {
+                foreach (var element in PreviewUFrameOrientation(UFrameRegion, SyncPose)) yield return element;
+            }
+        }
     }
 
     /// <summary> A title and a space for the user to paste an image made outside Process Simulate </summary>
@@ -241,6 +297,12 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         {
             AddTitle(slide, Title);
             AddPlaceholder(slide, PlaceholderRegion, placeholderText);
+        }
+
+        public override IEnumerable<SlidePreviewElement> PreviewElements()
+        {
+            yield return PreviewTitle(Title);
+            yield return new PlaceholderPreview(PlaceholderRegion, placeholderText);
         }
     }
 }

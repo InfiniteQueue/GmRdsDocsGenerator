@@ -5,6 +5,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:Plan="clr-namespace:GmRdsDocsGenerator.Models.DocumentPlan"
              xmlns:DataEntryControls="clr-namespace:GmRdsDocsGenerator.Controls.DataEntryControls"
+             xmlns:DisplayControls="clr-namespace:GmRdsDocsGenerator.Controls.DisplayControls"
              mc:Ignorable="d"
              d:DesignHeight="450" d:DesignWidth="800">
     <UserControl.Resources>
@@ -134,6 +135,112 @@
                 <DataEntryControls:FieldEntry Title="Revision Number:" Value="{Binding MainData.RevisionNumber, Mode=TwoWay}"/>
             </StackPanel>
         </DataTemplate>
+
+        <!--Slide preview, shown when a slide's heading is clicked. Text shrinks to fit its region rather than wrapping or being cut off-->
+        <DataTemplate DataType="{x:Type Plan:SlidePreview}">
+            <DockPanel Margin="4">
+                <TextBlock DockPanel.Dock="Top" Margin="2" TextWrapping="Wrap" Foreground="Gray"
+                           Text="Roughly how this slide will look in the PowerPoint. Click a screenshot or text to open its tab."/>
+                <Border Background="White" BorderBrush="Gray" BorderThickness="1" Margin="2" HorizontalAlignment="Center" VerticalAlignment="Top" TextElement.FontSize="12">
+                    <ItemsControl ItemsSource="{Binding Elements}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <DisplayControls:SlideLayoutPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemContainerStyle>
+                            <Style TargetType="ContentPresenter">
+                                <Setter Property="DisplayControls:SlideLayoutPanel.Region" Value="{Binding Bounds}"/>
+                            </Style>
+                        </ItemsControl.ItemContainerStyle>
+                    </ItemsControl>
+                </Border>
+            </DockPanel>
+        </DataTemplate>
+
+        <!--A clickable part of the slide preview, outlined when the mouse is over it-->
+        <Style x:Key="PreviewElement" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ToolTip" Value="{Binding ToolTip}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="Transparent">
+                            <ContentPresenter/>
+                            <Rectangle x:Name="highlight" Stroke="DodgerBlue" StrokeThickness="2" Fill="#181E90FF" Visibility="Collapsed" IsHitTestVisible="False"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="highlight" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate DataType="{x:Type Plan:TitlePreview}">
+            <Viewbox StretchDirection="DownOnly">
+                <TextBlock Text="{Binding Text}" FontWeight="Bold" FontSize="15" Foreground="Blue"/>
+            </Viewbox>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type Plan:ScreenshotPreview}">
+            <Button Style="{StaticResource PreviewElement}" Click="PreviewElement_Click">
+                <Grid>
+                    <Image Source="{Binding Screenshot.Preview}" Stretch="Uniform"/>
+                    <Border x:Name="nameTag" Background="#C8FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Top" Padding="3,0">
+                        <TextBlock Text="{Binding Screenshot.Name}" FontSize="11" Foreground="DimGray"/>
+                    </Border>
+                    <Grid x:Name="missing" Visibility="Collapsed">
+                        <Rectangle Stroke="Gray" StrokeDashArray="4 3"/>
+                        <Viewbox StretchDirection="DownOnly" Margin="4">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Screenshot.Name, StringFormat=Screenshot missing: {0}}" FontStyle="Italic" Foreground="Gray" HorizontalAlignment="Center"/>
+                                <TextBlock Text="{Binding Screenshot.Status}" FontSize="11" Foreground="Gray" HorizontalAlignment="Center"/>
+                            </StackPanel>
+                        </Viewbox>
+                    </Grid>
+                </Grid>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Screenshot.Preview}" Value="{x:Null}">
+                    <Setter TargetName="missing" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="nameTag" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type Plan:TextPreview}">
+            <Button Style="{StaticResource PreviewElement}" Click="PreviewElement_Click">
+                <Border x:Name="box" BorderBrush="Black" Padding="3,1">
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock Text="{Binding Heading}" FontWeight="Bold"/>
+                            <ItemsControl ItemsSource="{Binding Lines}"/>
+                        </StackPanel>
+                    </Viewbox>
+                </Border>
+            </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Boxed}" Value="True">
+                    <Setter TargetName="box" Property="BorderThickness" Value="1"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type Plan:PlaceholderPreview}">
+            <Grid>
+                <Rectangle Stroke="Gray" StrokeDashArray="4 3"/>
+                <Viewbox StretchDirection="DownOnly" Margin="4">
+                    <TextBlock Text="{Binding Text}" FontStyle="Italic" Foreground="Gray"/>
+                </Viewbox>
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type Plan:ArrowPreview}">
+            <DisplayControls:SlideArrow StartsAtLeft="{Binding StartsAtLeft}" StartsAtTop="{Binding StartsAtTop}" IsHitTestVisible="False"/>
+        </DataTemplate>
     </UserControl.Resources>
 
     <DockPanel>
@@ -147,7 +254,8 @@
         </DockPanel>
         <DockPanel x:Name="pnlPlan">
             <!--Tabs grouped by the slide they're for. Document-wide tabs have no slide, so they fall back to the "Document" group-->
-            <ListBox x:Name="lstTabs" DockPanel.Dock="Left" MinWidth="160" BorderThickness="0,0,1,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox x:Name="lstTabs" DockPanel.Dock="Left" MinWidth="160" BorderThickness="0,0,1,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     SelectionChanged="Tabs_SelectionChanged">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <TextBlock Text="{Binding Name}" Margin="10,1,4,1"/>
@@ -163,13 +271,30 @@
                                     <Setter.Value>
                                         <ControlTemplate TargetType="GroupItem">
                                             <StackPanel>
-                                                <TextBlock Text="{Binding Name.TabName, FallbackValue=Document}" FontWeight="Bold" Margin="2,6,4,2"/>
+                                                <!--Clicking a slide's heading shows its preview-->
+                                                <Border x:Name="heading" Background="Transparent" Margin="0,4,0,0" Cursor="Hand" MouseLeftButtonUp="SlideHeading_MouseLeftButtonUp"
+                                                        ToolTip="Show roughly how this slide will look in the PowerPoint">
+                                                    <TextBlock x:Name="headingText" Text="{Binding Name.TabName, FallbackValue=Document}" FontWeight="Bold" Margin="2,2,4,2"/>
+                                                </Border>
                                                 <ItemsPresenter x:Name="items"/>
                                             </StackPanel>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsEnabled" Value="False">
                                                     <Setter TargetName="items" Property="Visibility" Value="Collapsed"/>
                                                 </Trigger>
+                                                <Trigger SourceName="heading" Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="headingText" Property="TextDecorations" Value="Underline"/>
+                                                </Trigger>
+                                                <DataTrigger Binding="{Binding Name.IsPreviewed}" Value="True">
+                                                    <Setter TargetName="heading" Property="Background" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/>
+                                                    <Setter TargetName="headingText" Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}"/>
+                                                </DataTrigger>
+                                                <!--The document-wide tabs' group has no slide to preview-->
+                                                <DataTrigger Binding="{Binding Name}" Value="{x:Null}">
+                                                    <Setter TargetName="heading" Property="Cursor" Value="{x:Null}"/>
+                                                    <Setter TargetName="heading" Property="ToolTip" Value="{x:Null}"/>
+                                                    <Setter TargetName="headingText" Property="TextDecorations" Value="{x:Null}"/>
+                                                </DataTrigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </Setter.Value>
@@ -184,7 +309,8 @@
                     </GroupStyle>
                 </ListBox.GroupStyle>
             </ListBox>
-            <ContentControl Content="{Binding SelectedItem, ElementName=lstTabs}" IsEnabled="{Binding SelectedItem.Slide.Include, ElementName=lstTabs, FallbackValue=True}"/>
+            <!--The selected tab, or a slide's preview while no tab is selected-->
+            <ContentControl x:Name="ctlContent" IsEnabled="{Binding Content.Slide.Include, RelativeSource={RelativeSource Self}, FallbackValue=True}"/>
         </DockPanel>
     </DockPanel>
 </UserControl>

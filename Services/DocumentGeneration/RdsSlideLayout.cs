@@ -24,12 +24,16 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         /// <summary> The comments and change history box at the bottom of the EOAT and toolchanger slides </summary>
         public static readonly RectangleF CommentsBox = new RectangleF(0.08f, 5.91f, 9.84f, 1.53f);
 
+        static readonly RectangleF TitleBounds = new RectangleF(0, 0.69f, SlideWidth, 0.4f);
+        /// <summary> Roughly where the template prints the header, for the slide preview </summary>
+        public static readonly RectangleF HeaderBand = new RectangleF(0.05f, 0.05f, SlideWidth - 0.1f, 0.58f);
+
         public static RectangleF Region(float left, float top, float right, float bottom) => RectangleF.FromLTRB(left, top, right, bottom);
 
         public static void AddTitle(PptxSlide slide, string title)
         {
             var paragraph = new PptxParagraph(new PptxRun(title) { Bold = true, Color = TitleColor }) { Alignment = PptxAlignment.Centre };
-            slide.AddTextBox(new RectangleF(0, 0.69f, SlideWidth, 0.4f), new[] { paragraph }, name: "Title");
+            slide.AddTextBox(TitleBounds, new[] { paragraph }, name: "Title");
         }
 
         /// <summary> Scales a screenshot to fit the region, centred, keeping its aspect ratio </summary>
@@ -44,16 +48,18 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         /// <returns> Where the picture was placed, or null if it was missing </returns>
         public static RectangleF? PlaceScreenshot(PptxSlide slide, ScreenshotPlan screenshot, RectangleF region)
         {
-            if (screenshot?.Png == null)
+            if (!(PictureBounds(screenshot, region) is RectangleF bounds))
             {
                 AddPlaceholder(slide, region, $"Screenshot missing: {screenshot?.Name}");
                 return null;
             }
 
-            var bounds = Fit(screenshot, region);
             slide.AddPicture(screenshot.Png, bounds, screenshot.Name);
             return bounds;
         }
+
+        /// <summary> Where PlaceScreenshot puts the picture, or null when it hasn't been captured </summary>
+        public static RectangleF? PictureBounds(ScreenshotPlan screenshot, RectangleF region) => screenshot?.Png == null ? (RectangleF?)null : Fit(screenshot, region);
 
         /// <summary> Dashed box marking where the user should paste something, e.g. a spreadsheet screenshot </summary>
         public static void AddPlaceholder(PptxSlide slide, RectangleF region, string text)
@@ -93,6 +99,16 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         /// </summary>
         public static void AddZoneLabels(PptxSlide slide, RectangleF? picture, IEnumerable<ZoneLabel> labels)
         {
+            foreach (var item in PlaceZoneLabels(picture, labels))
+            {
+                slide.AddTextBox(item.Bounds, new[] { LabelParagraph(item.Label.Title), LabelParagraph(item.Label.ControlText) }, wrap: false, name: "Zone Label");
+                if (item.Target is PointF target) slide.AddLine(item.ArrowStart, target, Black, 4.5, arrowAtEnd: true, name: "Zone Arrow");
+            }
+        }
+
+        /// <summary> Where AddZoneLabels puts each included label and its arrow, the top band's labels first </summary>
+        public static List<PlacedZoneLabel> PlaceZoneLabels(RectangleF? picture, IEnumerable<ZoneLabel> labels)
+        {
             var placed = labels.Where(x => x.Include).Select(label =>
             {
                 PointF? target = null;
@@ -102,34 +118,31 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
                 }
                 var onTop = label.Side == ZoneLabelSide.Top
                     || (label.Side == ZoneLabelSide.Auto && (target == null || picture == null || target.Value.Y < picture.Value.Y + picture.Value.Height / 2));
-                return new PlacedLabel { Label = label, Target = target, OnTop = onTop, Width = LabelWidth(label) };
+                return new PlacedZoneLabel { Label = label, Target = target, OnTop = onTop, Width = LabelWidth(label) };
             }).ToList();
 
+            var rows = new List<PlacedZoneLabel>();
             foreach (var band in new[] { true, false })
             {
                 var row = placed.Where(x => x.OnTop == band).OrderBy(x => x.Target?.X ?? float.MaxValue).ToList();
                 SpreadAlongBand(row);
-                var bandRect = band ? TopLabelBand : BottomLabelBand;
-                foreach (var item in row)
-                {
-                    var bounds = new RectangleF(item.Left, bandRect.Y, item.Width, LabelHeight);
-                    slide.AddTextBox(bounds, new[] { LabelParagraph(item.Label.Title), LabelParagraph(item.Label.ControlText) }, wrap: false, name: "Zone Label");
-                    if (item.Target is PointF target)
-                    {
-                        var start = new PointF(bounds.X + bounds.Width / 2, band ? bounds.Bottom : bounds.Top);
-                        slide.AddLine(start, target, Black, 4.5, arrowAtEnd: true, name: "Zone Arrow");
-                    }
-                }
+                rows.AddRange(row);
             }
+            return rows;
         }
 
-        class PlacedLabel
+        internal class PlacedZoneLabel
         {
             public ZoneLabel Label;
+            /// <summary> Where the arrow points, or null for no arrow </summary>
             public PointF? Target;
             public bool OnTop;
             public float Width;
             public float Left;
+
+            public RectangleF Bounds => new RectangleF(Left, (OnTop ? TopLabelBand : BottomLabelBand).Y, Width, LabelHeight);
+            /// <summary> The middle of the label's edge facing the picture </summary>
+            public PointF ArrowStart => new PointF(Bounds.X + Bounds.Width / 2, OnTop ? Bounds.Bottom : Bounds.Top);
         }
 
         static PptxParagraph LabelParagraph(string text) => new PptxParagraph(new PptxRun(text ?? string.Empty) { Size = 12, Bold = true, Font = Arial });
@@ -145,7 +158,7 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         /// Centres each label over its target. Labels that would overlap are merged into a group, kept in order and centred on the average
         /// of their targets, so each label moves as little as possible from its zone. Groups are then kept inside the slide
         /// </summary>
-        static void SpreadAlongBand(List<PlacedLabel> row)
+        static void SpreadAlongBand(List<PlacedZoneLabel> row)
         {
             float minLeft = TopLabelBand.Left, maxRight = TopLabelBand.Right;
 
@@ -154,11 +167,11 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             var groups = row.Select(item =>
             {
                 var centre = item.Target?.X ?? (fallbackCentre += item.Width + LabelGap) - item.Width / 2;
-                return new List<(PlacedLabel Item, float Centre)> { (item, centre) };
+                return new List<(PlacedZoneLabel Item, float Centre)> { (item, centre) };
             }).OrderBy(x => x[0].Centre).ToList();
 
-            float GroupWidth(List<(PlacedLabel Item, float Centre)> group) => group.Sum(x => x.Item.Width) + LabelGap * (group.Count - 1);
-            float GroupLeft(List<(PlacedLabel Item, float Centre)> group)
+            float GroupWidth(List<(PlacedZoneLabel Item, float Centre)> group) => group.Sum(x => x.Item.Width) + LabelGap * (group.Count - 1);
+            float GroupLeft(List<(PlacedZoneLabel Item, float Centre)> group)
             {
                 //Centre the group on the average target, clamped to the slide
                 var left = group.Average(x => x.Centre) - GroupWidth(group) / 2;
@@ -195,12 +208,14 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
 
         #region Sync pose
 
+        public static readonly RectangleF SynchronizePositionBounds = new RectangleF(0, 0.70f, 3.2f, 0.3f);
+
         public static void AddSynchronizePosition(PptxSlide slide, string position)
         {
             var paragraph = new PptxParagraph(
                 new PptxRun("Synchronize Position: ") { Size = 12, Bold = true, Font = Arial, Color = "1A1A1A" },
                 new PptxRun(position ?? string.Empty) { Size = 12, Bold = true, Font = Arial, Color = TitleColor });
-            slide.AddTextBox(new RectangleF(0, 0.70f, 3.2f, 0.3f), new[] { paragraph }, wrap: false, name: "Synchronize Position");
+            slide.AddTextBox(SynchronizePositionBounds, new[] { paragraph }, wrap: false, name: "Synchronize Position");
         }
 
         const float UFrameArrowLength = 0.45f;
@@ -217,18 +232,48 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         /// <param name="area"> Space for the whole graphic, clear of the screenshot </param>
         public static void AddUFrameOrientation(PptxSlide slide, RectangleF area, double? xAxisAngle, double? yAxisAngle, int uframeNumber)
         {
-            var captionBounds = new RectangleF(area.Left, area.Bottom - UFrameCaptionHeight, area.Width, UFrameCaptionHeight);
-            var caption = new PptxParagraph(new PptxRun($"DCS Uframe Orientation UF={uframeNumber}") { Size = 10, Bold = true });
-            slide.AddTextBox(captionBounds, new[] { caption }, name: "UFrame Caption");
+            var graphic = LayOutUFrameOrientation(area, xAxisAngle, yAxisAngle);
+            var caption = new PptxParagraph(new PptxRun(UFrameCaption(uframeNumber)) { Size = 10, Bold = true });
+            slide.AddTextBox(graphic.Caption, new[] { caption }, name: "UFrame Caption");
+
+            foreach (var axis in graphic.Axes)
+            {
+                slide.AddLine(axis.Origin, axis.Tip, Black, 2.25, arrowAtEnd: true, name: $"UFrame {axis.Name} Axis");
+                var labelParagraph = new PptxParagraph(new PptxRun(axis.Name) { Size = 10, Bold = true }) { Alignment = PptxAlignment.Centre };
+                slide.AddTextBox(axis.Label, new[] { labelParagraph }, name: $"UFrame {axis.Name} Label");
+            }
+        }
+
+        public static string UFrameCaption(int uframeNumber) => $"DCS Uframe Orientation UF={uframeNumber}";
+
+        internal class UFrameGraphic
+        {
+            public RectangleF Caption;
+            public List<UFrameAxis> Axes = new List<UFrameAxis>();
+        }
+
+        internal class UFrameAxis
+        {
+            public string Name;
+            public PointF Origin;
+            public PointF Tip;
+            /// <summary> The axis letter, just past the tip </summary>
+            public RectangleF Label;
+        }
+
+        /// <summary> Where AddUFrameOrientation puts the caption, and the arrow and letter for each axis with a direction on screen </summary>
+        public static UFrameGraphic LayOutUFrameOrientation(RectangleF area, double? xAxisAngle, double? yAxisAngle)
+        {
+            var graphic = new UFrameGraphic { Caption = new RectangleF(area.Left, area.Bottom - UFrameCaptionHeight, area.Width, UFrameCaptionHeight) };
 
             var axes = new[] { Tuple.Create("X", xAxisAngle), Tuple.Create("Y", yAxisAngle) }
                 .Where(x => x.Item2.HasValue)
                 .Select(x => Tuple.Create(x.Item1, new PointF((float)Math.Cos(x.Item2.Value * Math.PI / 180), (float)Math.Sin(x.Item2.Value * Math.PI / 180))))
                 .ToList();
-            if (axes.Count == 0) return;
+            if (axes.Count == 0) return graphic;
 
             //Shorten the arrows if the graphic wouldn't fit beside the screenshot, e.g. when the axes point left and right
-            var arrowsArea = RectangleF.FromLTRB(area.Left, area.Top, area.Right, captionBounds.Top - UFrameCaptionGap);
+            var arrowsArea = RectangleF.FromLTRB(area.Left, area.Top, area.Right, graphic.Caption.Top - UFrameCaptionGap);
             var arrowLength = UFrameArrowLength;
             var extent = UFrameExtent(axes.Select(x => x.Item2), arrowLength);
             if (extent.Width > arrowsArea.Width || extent.Height > arrowsArea.Height)
@@ -243,14 +288,17 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             foreach (var axis in axes)
             {
                 var direction = axis.Item2;
-                var tip = new PointF(origin.X + direction.X * arrowLength, origin.Y + direction.Y * arrowLength);
-                slide.AddLine(origin, tip, Black, 2.25, arrowAtEnd: true, name: $"UFrame {axis.Item1} Axis");
-
                 var label = UFrameLabelBounds(direction, arrowLength);
                 label.Offset(origin);
-                var labelParagraph = new PptxParagraph(new PptxRun(axis.Item1) { Size = 10, Bold = true }) { Alignment = PptxAlignment.Centre };
-                slide.AddTextBox(label, new[] { labelParagraph }, name: $"UFrame {axis.Item1} Label");
+                graphic.Axes.Add(new UFrameAxis
+                {
+                    Name = axis.Item1,
+                    Origin = origin,
+                    Tip = new PointF(origin.X + direction.X * arrowLength, origin.Y + direction.Y * arrowLength),
+                    Label = label,
+                });
             }
+            return graphic;
         }
 
         /// <summary> Bounds of the arrows and their labels relative to the origin </summary>
@@ -272,6 +320,49 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             var distance = arrowLength + 0.14f;
             return new RectangleF(direction.X * distance - UFrameLabelSize.Width / 2, direction.Y * distance - UFrameLabelSize.Height / 2,
                 UFrameLabelSize.Width, UFrameLabelSize.Height);
+        }
+
+        #endregion
+
+        #region Preview
+
+        //Roughly what the Add methods above put on the slide, for the slide preview. Clicking an element opens its tab
+
+        public static TitlePreview PreviewTitle(string title) => new TitlePreview(TitleBounds, title);
+
+        public static ScreenshotPreview PreviewScreenshot(ScreenshotPlan screenshot, RectangleF region) => new ScreenshotPreview(PictureBounds(screenshot, region) ?? region, screenshot);
+
+        public static IEnumerable<SlidePreviewElement> PreviewCommentsBox(CommentsInfo comments)
+        {
+            var box = CommentsBox;
+            var divider = SlideWidth / 2;
+            yield return new TextPreview(Region(box.Left, box.Top, divider, box.Bottom), comments, "Comments:", comments.GetText(), boxed: true);
+            yield return new PlaceholderPreview(Region(divider, box.Top, box.Right, box.Bottom), "Change History");
+        }
+
+        public static IEnumerable<SlidePreviewElement> PreviewZoneLabels(RectangleF? picture, ZoneLabelsInfo zoneLabels)
+        {
+            foreach (var item in PlaceZoneLabels(picture, zoneLabels.Labels))
+            {
+                if (item.Target is PointF target) yield return new ArrowPreview(item.ArrowStart, target);
+                yield return new TextPreview(item.Bounds, zoneLabels, item.Label.Title, new[] { item.Label.ControlText }, boxed: false);
+            }
+        }
+
+        public static TextPreview PreviewSynchronizePosition(SyncPoseInfo syncPose)
+        {
+            return new TextPreview(SynchronizePositionBounds, syncPose, $"Synchronize Position: {syncPose.SynchronizePosition}", Enumerable.Empty<string>(), boxed: false);
+        }
+
+        public static IEnumerable<SlidePreviewElement> PreviewUFrameOrientation(RectangleF area, SyncPoseInfo syncPose)
+        {
+            var graphic = LayOutUFrameOrientation(area, syncPose.XAxisAngle, syncPose.YAxisAngle);
+            foreach (var axis in graphic.Axes)
+            {
+                yield return new ArrowPreview(axis.Origin, axis.Tip);
+                yield return new TextPreview(axis.Label, syncPose, axis.Name, Enumerable.Empty<string>(), boxed: false);
+            }
+            yield return new TextPreview(graphic.Caption, syncPose, UFrameCaption(syncPose.UFrameNumber), Enumerable.Empty<string>(), boxed: false);
         }
 
         #endregion

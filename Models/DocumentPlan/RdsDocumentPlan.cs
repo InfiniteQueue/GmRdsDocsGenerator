@@ -258,6 +258,22 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             }
         }
 
+        /// <summary> Roughly how the slide will look in the exported document, under the header printed on every slide </summary>
+        public SlidePreview Preview(SlidePlan slide)
+        {
+            var tokens = HeaderTokens();
+            var header = new TextPreview(RdsSlideLayout.HeaderBand, Tabs.OfType<HeaderInfo>().FirstOrDefault(),
+                $"{tokens["ROBOT_NAME"]}   {tokens["ROBOT_MODEL"]}",
+                new[]
+                {
+                    $"DCS required: {tokens["DCS_REQUIRED"]}   DCS version: {tokens["DCS_VERSION"]}   Plant: {tokens["PLANT_NAME"]}   " +
+                    $"Supplier: {tokens["SUPPLIER_NAME"]}, {tokens["SUPPLIER_CONTACT"]}, {tokens["SUPPLIER_PHONE"]}   " +
+                    $"Revision {tokens["REVISION_NUMBER"]}, {tokens["REVISION_DATE"]}",
+                },
+                boxed: true);
+            return new SlidePreview(slide, new SlidePreviewElement[] { header }.Concat(slide.PreviewElements()));
+        }
+
         /// <summary> Values for the {TOKENS} in the template's header layout </summary>
         Dictionary<string, string> HeaderTokens()
         {
