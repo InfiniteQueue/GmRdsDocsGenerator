@@ -52,9 +52,16 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 ObjCategories.OtherRobotsContainers, ObjCategories.OtherTxRobots, ObjCategories.Fencing, ObjCategories.Risers, ObjCategories.EOAT,
                 ObjCategories.MainEOATToolChangers);
 
+
             HideCables();
 
             FeatureLineShadedView();
+
+            foreach (var item in viewStateRegistry.Categories[ObjCategories.MainDcs].OfType<ITxDisplayableObject>())
+            {
+                item.Color = new TxColor(GMColours.Blue) { Transparency = 1 };
+                item.Transparency = 1;
+            }
 
         }
 
