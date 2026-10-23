@@ -16,9 +16,9 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
     internal static class BackgroundRemover
     {
         /// <summary> Max channel difference from the modelled background for a pixel connected to the border to count as background </summary>
-        const int Tolerance = 6;
+        const int Tolerance = 1;
         /// <summary> Stricter limit for background showing through enclosed gaps, e.g. between ladder rungs </summary>
-        const int EnclosedTolerance = 2;
+        const int EnclosedTolerance = 1;
         /// <summary> Pixels bordering the background fade from transparent to opaque over this difference </summary>
         const int EdgeSoftness = 40;
         const int CropPadding = 2;
