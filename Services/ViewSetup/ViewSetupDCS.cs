@@ -42,9 +42,10 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             ((ITxDisplayableObject)robotContainer).RestoreColor();
 
-            foreach (var item in viewStateRegistry.Categories[ObjCategories.MainDcs])
+            foreach (var item in viewStateRegistry.Categories[ObjCategories.MainDcs].OfType<ITxDisplayableObject>())
             {
-                ((ITxDisplayableObject)item).Color = GMColours.DcsModel;
+                item.Color = TxColor.TxColorWhite;
+                item.Transparency = 0.24705882370471954;
             }
 
             ZoomToFitWithMargin(graphicViewer);
