@@ -51,6 +51,10 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             //RestoreColor on the robot container above also reverts its riser and tool changer, so reapply their category colours
             //Only the main robot's riser is displayed, as part of its container; other robots' risers stay hidden
+            foreach (var eoat in viewStateRegistry.Categories[ObjCategories.EOAT].OfType<ITxDisplayableObject>())
+            {
+                eoat.Color = Models.CategoryRegistry.CategoryColors[ObjCategories.EOAT];
+            }
             foreach (var riser in viewStateRegistry.Categories[ObjCategories.Risers].OfType<ITxDisplayableObject>())
             {
                 riser.Color = Models.CategoryRegistry.CategoryColors[ObjCategories.Risers];
