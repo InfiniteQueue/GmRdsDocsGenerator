@@ -108,7 +108,7 @@
 
         <DataTemplate DataType="{x:Type Plan:SlidesOverview}">
             <StackPanel Margin="4">
-                <TextBlock Margin="2" TextWrapping="Wrap" Text="Slides in the document. The DCS slides start ticked when the robot uses DCS. Unticked slides' tabs are disabled."/>
+                <TextBlock Margin="2" TextWrapping="Wrap" Text="Slides in the document. Untick any to leave out before taking the screenshots, as only the ticked slides' screenshots are taken. The list follows the categories, and the DCS slides start ticked when the robot uses DCS. Unticked slides' tabs are disabled."/>
                 <ItemsControl ItemsSource="{Binding Slides}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -121,7 +121,7 @@
 
         <DataTemplate DataType="{x:Type Plan:HeaderInfo}">
             <StackPanel Margin="4" Grid.IsSharedSizeScope="True" HorizontalAlignment="Left">
-                <TextBlock Margin="2" TextWrapping="Wrap" Text="Printed in the header of every slide. These are the same values as on the Data tab."/>
+                <TextBlock Margin="2" TextWrapping="Wrap" Text="Printed in the header of every slide."/>
                 <DataEntryControls:FieldEntry Title="Robot Name:" Value="{Binding MainData.RobotName, Mode=TwoWay}"/>
                 <DataEntryControls:FieldEntry Title="Robot Model:" Value="{Binding MainData.RobotModel, Mode=TwoWay}"/>
                 <CheckBox Content="DCS required" IsChecked="{Binding Plan.DcsRequired}" Margin="6,4"/>
@@ -139,8 +139,7 @@
     <DockPanel>
         <DockPanel DockPanel.Dock="Top">
             <WrapPanel x:Name="pnlActions" DockPanel.Dock="Left">
-                <Button x:Name="btnInitialise" Content="Generate document plan" Click="Initialise_Click" ToolTip="Builds the slides from the current categories and takes every screenshot"/>
-                <Button x:Name="btnRetakeAll" Content="Retake all screenshots" Click="RetakeAll_Click" IsEnabled="False"/>
+                <Button x:Name="btnCaptureAll" Content="Take all screenshots" Click="CaptureAll_Click" ToolTip="Sets up and captures every screenshot of the ticked slides"/>
                 <Button x:Name="btnDocumentView" Content="Return to document view" Click="DocumentView_Click" IsEnabled="False"/>
                 <Button x:Name="btnExport" Content="Export PowerPoint..." Click="Export_Click" IsEnabled="False"/>
             </WrapPanel>

@@ -9,6 +9,6 @@
         mc:Ignorable="d"
         Title="RDS Document Generator" Height="450" Width="800" Topmost="True">
     <Grid>
-        <DataEntryControls:DocumentJobControl x:Name="ctrlDocumentJobControl"/>
+        <DataEntryControls:RobotDocumentControl x:Name="ctrlRobotDocument"/>
     </Grid>
 </Window>

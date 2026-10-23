@@ -104,6 +104,14 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Controls\DataEntryControls\CategoryEditorControl.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Controls\DataEntryControls\RobotDocumentControl.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Controls\DataEntryControls\DocumentJobControl.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -144,6 +152,12 @@
     </Compile>
     <Compile Include="Controls\DataEntryControls\CategoryAssignmentControl.xaml.cs">
       <DependentUpon>CategoryAssignmentControl.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\DataEntryControls\CategoryEditorControl.xaml.cs">
+      <DependentUpon>CategoryEditorControl.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\DataEntryControls\RobotDocumentControl.xaml.cs">
+      <DependentUpon>RobotDocumentControl.xaml</DependentUpon>
     </Compile>
     <Compile Include="Controls\DataEntryControls\DocumentJobControl.xaml.cs">
       <DependentUpon>DocumentJobControl.xaml</DependentUpon>
@@ -186,6 +200,8 @@
     <Compile Include="Services\DocumentGeneration\ViewerCapture.cs" />
     <Compile Include="Models\CategoryRegistry.cs" />
     <Compile Include="Models\DocumentJobModel.cs" />
+    <Compile Include="Models\IDocumentJob.cs" />
+    <Compile Include="Models\RobotDocumentJob.cs" />
     <Compile Include="Models\ViewStateManager.cs" />
     <Compile Include="Models\SimObjectScanLists.cs" />
     <Compile Include="Services\BackgroundSetup.cs" />

@@ -28,8 +28,6 @@ namespace GmRdsDocsGenerator
         {
             InitializeComponent();
 
-            ctrlDocumentJobControl.Model = new Models.DocumentJobModel();
-
             this.Closing += OnClose;
             this.Closed += OnClose;
         }
@@ -41,7 +39,7 @@ namespace GmRdsDocsGenerator
         }
         void DisposeView()
         {
-            if (ctrlDocumentJobControl?.Model?.ViewStates?.OriginalViewSnapshot is TxSnapshot originalViewSnapshot) originalViewSnapshot.LoadDisplayData();
+            if (ctrlRobotDocument?.Job?.ViewStates?.OriginalViewSnapshot is TxSnapshot originalViewSnapshot) originalViewSnapshot.LoadDisplayData();
         }
 
         private void RestoreBackground()

@@ -34,6 +34,12 @@ namespace GmRdsDocsGenerator.Models
             foreach (var obj in objects) AssignItem(obj, category);
         }
 
+        /// <summary> Removes the object from its categories without changing its colour </summary>
+        public void RemoveItem(ITxDisplayableObject obj)
+        {
+            foreach (var list in categoryLists) list.Value.Remove(obj);
+        }
+
         /// <summary>
         /// The original color of the object cannot be assumed to be blank, so restore the snapshot and recolor all items when an item is removed from a list
         /// </summary>
@@ -112,7 +118,7 @@ namespace GmRdsDocsGenerator.Models
             foreach (var item in newItems.OfType<ITxDisplayableObject>()) item.Color = newColor;
         }
 
-        void ColorAllItems()
+        public void ColorAllItems()
         {
             foreach(var pair in categoryLists)
             {

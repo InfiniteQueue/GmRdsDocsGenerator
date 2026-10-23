@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading.Tasks;
 using GmRdsDocsGenerator.Services;
 using GmRdsDocsGenerator.Services.ViewSetup;
+using GmRdsDocsGenerator.Statics;
 using Tecnomatix.Engineering;
 using ObjCategories = GmRdsDocsGenerator.Models.CategoryRegistry.ObjCategories;
 
@@ -42,9 +43,12 @@ namespace GmRdsDocsGenerator.Models
             }
         }
 
+        /// <summary> Set while several category changes are made at once, so the document view is only saved after the last of them </summary>
+        bool savingPaused;
+
         private void _categories_CollectionChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
         {
-            OverwriteDocumentViewStateWithCurrentView();
+            if (!savingPaused) OverwriteDocumentViewStateWithCurrentView();
         }
 
         public ViewStateManager() { }
@@ -58,6 +62,35 @@ namespace GmRdsDocsGenerator.Models
             var objectLists = SimObjectScanLists.GenerateNew();
 
             Categories = new CategoryRegistry();
+            savingPaused = true; //Saved once everything has been assigned
+            try
+            {
+                AssignDefaultCategories(mainObjects, objectLists);
+            }
+            finally
+            {
+                savingPaused = false;
+            }
+
+            foreach (var item in TxApplication.ActiveDocument.OperationRoot.GetDirectDescendants(new TxTypeFilter(typeof(ITxDisplayableObject))).OfType<ITxDisplayableObject>()) item.Blank();
+
+            foreach (var item in TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))))
+            {
+                ((ITxDisplayableObject)item).Blank();
+            }
+
+            Debug.WriteLine("Blanking inbuilt dcs Items:");
+            foreach (var item in objectLists.InbuiltRobotDCS.OfType<ITxDisplayableObject>())
+            {
+                Debug.WriteLine(item.Name);
+                item.Blank();
+            }
+
+            OverwriteDocumentViewStateWithCurrentView();
+        }
+
+        void AssignDefaultCategories(SimObjectsModel mainObjects, SimObjectScanLists objectLists)
+        {
 
             var mainRobotContainer = SimObjectRetrieval.GetRobotContainer(mainObjects.Robot);
             Categories.AssignItems(mainObjects.DcsObjects.OfType<ITxDisplayableObject>(), ObjCategories.MainDcs);
@@ -85,23 +118,6 @@ namespace GmRdsDocsGenerator.Models
             Categories.AssignItems(mainObjects.CPCRestrictedZonesCSC.OfType<ITxDisplayableObject>(), ObjCategories.CPCRestrictedZonesCSC);
             Categories.AssignItems(mainObjects.CPCSharedZones.OfType<ITxDisplayableObject>(), ObjCategories.CPCSharedZones);
             Categories.AssignItems(mainObjects.CPCSharedZonesCSC.OfType<ITxDisplayableObject>(), ObjCategories.CPCSharedZonesCSC);
-
-            foreach (var item in TxApplication.ActiveDocument.OperationRoot.GetDirectDescendants(new TxTypeFilter(typeof(ITxDisplayableObject))).OfType<ITxDisplayableObject>()) item.Blank();
-
-            foreach (var item in TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))))
-            {
-                ((ITxDisplayableObject)item).Blank();
-            }
-
-            Debug.WriteLine("Blanking inbuilt dcs Items:");
-            foreach (var item in objectLists.InbuiltRobotDCS.OfType<ITxDisplayableObject>())
-            {
-                Debug.WriteLine(item.Name);
-                item.Blank();
-            }
-
-            DocumentViewSnapshot = TxApplication.ActiveDocument.PhysicalRoot.CreateSnapshot(new TxSnapshotCreationData("DocumentView"));
-
         }
         public void EnsureOriginalViewStateSet()
         {
@@ -116,6 +132,36 @@ namespace GmRdsDocsGenerator.Models
         {
             Debug.WriteLine("Saving document view snapshot");
             DocumentViewSnapshot = TxApplication.ActiveDocument.PhysicalRoot.CreateSnapshot(new TxSnapshotCreationData("DocumentView"));
+        }
+
+        /// <summary>
+        /// Assigns objects to a category on top of the saved document view, then saves the result as the document view,
+        /// so display changes made in Process Simulate since it was last saved aren't kept
+        /// </summary>
+        /// <param name="category"> Null to remove the objects from their categories </param>
+        public void AssignCategory(IList<ITxDisplayableObject> objects, ObjCategories? category)
+        {
+            DocumentViewSnapshot?.LoadDisplayData();
+            savingPaused = true;
+            try
+            {
+                foreach (var obj in objects)
+                {
+                    if (category is ObjCategories assigned) Categories.AssignItem(obj, assigned);
+                    else Categories.RemoveItem(obj);
+                }
+                //Without a category colour the objects would keep the one they had, so give everything its original colour back and recolour the categories
+                if (!(category is ObjCategories target) || CategoryRegistry.CategoryColors[target] == null)
+                {
+                    OriginalViewSnapshot?.LoadColors();
+                    Categories.ColorAllItems();
+                }
+            }
+            finally
+            {
+                savingPaused = false;
+            }
+            OverwriteDocumentViewStateWithCurrentView();
         }
 
         public void AssignObjectCategory(ITxDisplayableObject dispObj, ObjCategories? category)

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -21,25 +22,58 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
             InitializeComponent();
         }
 
-        internal DocumentJobModel JobModel
+        internal IDocumentJob JobModel
         {
-            get => this.DataContext as DocumentJobModel;
+            get => this.DataContext as IDocumentJob;
             set => this.DataContext = value;
         }
 
         internal RdsDocumentPlan Plan { get; private set; }
 
+        /// <summary> Set while Process Simulate is busy with the views </summary>
+        bool busy;
+        /// <summary> Set when the plan was asked to update while busy, so it's updated once the screenshots have been taken </summary>
+        bool planOutdated;
+
         /// <summary>
-        /// Builds the document plan from the job's category registry, which must already be populated, then takes every screenshot
+        /// Plans the slides from the job's category registry, which must already be populated, without taking any screenshots.
+        /// When there's already a plan, the slides still planned keep their screenshots and the user's edits
         /// </summary>
-        internal async Task InitialiseAsync(DocumentJobModel job)
+        internal void UpdatePlan()
         {
-            Plan = RdsDocumentPlan.Build(job);
+            if (JobModel?.ViewStates?.Categories == null)
+            {
+                txtStatus.Text = "Select a robot and generate the document view state before planning the document";
+                return;
+            }
+            if (busy)
+            {
+                planOutdated = true;
+                return;
+            }
+
+            RdsDocumentPlan plan;
+            try
+            {
+                plan = RdsDocumentPlan.Build(JobModel);
+            }
+            catch (Exception ex)
+            {
+                txtStatus.Text = $"Couldn't plan the document: {ex.Message}";
+                return;
+            }
+            var selected = lstTabs.SelectedItem as IDocumentPlanTab;
+            var previous = Plan;
+            if (previous != null) plan.KeepStateFrom(previous);
+            Plan = plan;
+
             var tabs = new ListCollectionView(Plan.Tabs);
             tabs.GroupDescriptions.Add(new PropertyGroupDescription(nameof(IDocumentPlanTab.Slide)));
             lstTabs.ItemsSource = tabs;
-            lstTabs.SelectedIndex = 0;
-            await CaptureAllAsync();
+            lstTabs.SelectedItem = Plan.Tabs.FirstOrDefault(x => selected != null && x.GetType() == selected.GetType() && x.Name == selected.Name && x.Slide?.Key == selected.Slide?.Key)
+                ?? Plan.Tabs.FirstOrDefault();
+            if (previous != null) txtStatus.Text = "Slides updated from the categories";
+            UpdateActions();
         }
 
         async Task CaptureAllAsync()
@@ -50,6 +84,7 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
         /// <summary> Disables the actions while Process Simulate is busy with the views, and reports any error in the status text </summary>
         async Task RunBusy(Func<Task> action)
         {
+            busy = true;
             pnlActions.IsEnabled = false;
             pnlPlan.IsEnabled = false;
             try
@@ -62,13 +97,23 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
             }
             finally
             {
+                busy = false;
                 pnlActions.IsEnabled = true;
                 pnlPlan.IsEnabled = true;
-                var hasPlan = Plan != null;
-                btnRetakeAll.IsEnabled = hasPlan;
-                btnDocumentView.IsEnabled = hasPlan;
-                btnExport.IsEnabled = hasPlan;
+                UpdateActions();
             }
+            if (planOutdated)
+            {
+                planOutdated = false;
+                UpdatePlan();
+            }
+        }
+
+        void UpdateActions()
+        {
+            var hasPlan = Plan != null;
+            btnDocumentView.IsEnabled = hasPlan;
+            btnExport.IsEnabled = hasPlan;
         }
 
         void RunScreenshotAction(object sender, Action<ScreenshotPlan> action, string doneMessage)
@@ -86,18 +131,9 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
             }
         }
 
-        private async void Initialise_Click(object sender, RoutedEventArgs e)
+        private async void CaptureAll_Click(object sender, RoutedEventArgs e)
         {
-            if (JobModel?.ViewStates?.Categories == null)
-            {
-                txtStatus.Text = "Select a robot and generate the document view state before generating the document plan";
-                return;
-            }
-            await RunBusy(() => InitialiseAsync(JobModel));
-        }
-
-        private async void RetakeAll_Click(object sender, RoutedEventArgs e)
-        {
+            if (Plan == null) UpdatePlan();
             if (Plan != null) await CaptureAllAsync();
         }
 

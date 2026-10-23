@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using GmRdsDocsGenerator.Services;
 using Tecnomatix.Engineering;
 using static GmRdsDocsGenerator.Models.CategoryRegistry;
 
@@ -81,6 +82,45 @@ namespace GmRdsDocsGenerator.Models
         {
             get { return _cpcRestrictedZonesCSC; }
             set { _cpcRestrictedZonesCSC = value; }
+        }
+
+        /// <summary> Sets the robot and finds the objects belonging to it: riser, toolchangers, EOAT, DCS objects, panels and CPC zones </summary>
+        public void PopulateFromRobot(ITxRobot robot)
+        {
+            Robot = robot;
+            Riser = SimObjectRetrieval.GetRiser(robot);
+            SimObjectRetrieval.GetToolChangers((ITxObjectCollection)robot, out var robotToolChanger, out var eoatToolChangers);
+            ToolChanger = robotToolChanger;
+            EoatToolChangers = eoatToolChangers;
+
+            //Fill lists before assigning them, so bound controls receive the complete list when PropertyChanged fires
+            var eoat = new TxObjectList();
+            foreach (var gripper in SimObjectRetrieval.GetEOAT((ITxObjectCollection)robot)) eoat.Add(gripper);
+            EOAT = eoat;
+
+            var dcsObjects = new TxObjectList();
+            foreach (var item in SimObjectRetrieval.GetDCSObjects((ITxObjectCollection)robot)) dcsObjects.Add(item);
+            DcsObjects = dcsObjects;
+
+            var panels = new TxObjectList();
+            foreach (var panel in SimObjectRetrieval.GetPanels((ITxObjectCollection)robot)) panels.Add(panel);
+            Product = panels;
+
+            var cpcZones = new TxObjectList<TxGroup>();
+            foreach (var zone in SimObjectRetrieval.GetCpcZones(robot)) cpcZones.Add(zone);
+            CpcZones = cpcZones;
+
+            var categoriser = new CPCCategoriser(cpcZones, robot);
+            categoriser.Process();
+            CPCRestrictedZones = new TxObjectList<TxGroup>(categoriser.rob);
+            CPCRestrictedZonesCSC = new TxObjectList<TxGroup>(categoriser.robCSC);
+            CPCSharedZones = new TxObjectList<TxGroup>(categoriser.plc);
+            CPCSharedZonesCSC = new TxObjectList<TxGroup>(categoriser.plcCSC);
+
+            if (SimObjectRetrieval.GetRobotRestrictedVolume(SimObjectRetrieval.GetRobotContainer(robot)) is ITxObject restrictedVolume)
+            {
+                RestrictedVolume = restrictedVolume;
+            }
         }
     }
 }

@@ -21,7 +21,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
         /// <param name="eoatIndex"> Index into SimObjectRetrieval.GetEOAT of the only EOAT shown, or null to show all of them </param>
         public SyncPoseSlide(ViewStateManager viewStates, string tabName, int? eoatIndex, bool hasToolChanger, IEnumerable<CommentLine> comments)
-            : base("SYNCHRONIZED POSE WITH EOAT MOUNTING", tabName)
+            : base("SYNCHRONIZED POSE WITH EOAT MOUNTING", tabName, $"{nameof(SyncPoseSlide)} {eoatIndex}")
         {
             var iso = NewSetup<ViewSetupEOATIso>(viewStates);
             iso.EOATIndex = eoatIndex;
@@ -71,7 +71,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
         /// <param name="eoatIndex"> Index into SimObjectRetrieval.GetEOAT of the EOAT shown on the right, or null to leave it out </param>
         public ToolchangerSlide(ViewStateManager viewStates, string tabName, int? eoatIndex, IEnumerable<CommentLine> comments)
-            : base("Toolchanger", tabName)
+            : base("Toolchanger", tabName, $"{nameof(ToolchangerSlide)} {eoatIndex}")
         {
             ToolChangerIso = AddScreenshot("Toolchanger Iso", NewSetup<ViewSetupToolchangerIso>(viewStates));
             if (eoatIndex is int index)

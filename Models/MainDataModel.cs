@@ -4,6 +4,8 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using GmRdsDocsGenerator.Services;
+using Tecnomatix.Engineering;
 
 namespace GmRdsDocsGenerator.Models
 {
@@ -36,5 +38,12 @@ namespace GmRdsDocsGenerator.Models
         private int _revisionNumber;
             [ObservableProperty]
         public int RevisionNumber { get => _revisionNumber; set => SetProperty(ref _revisionNumber, value); }
+
+        /// <summary> Fills in what can be read from the robot: its name, and its model from its library file name </summary>
+        public void PopulateFromRobot(ITxRobot robot)
+        {
+            RobotName = robot.Name;
+            if (SimDataRetrieval.GetFileName(robot as ITxStorable) is string modelName && !string.IsNullOrWhiteSpace(modelName)) RobotModel = modelName;
+        }
     }
 }

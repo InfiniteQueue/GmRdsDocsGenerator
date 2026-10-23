@@ -21,12 +21,12 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     /// </summary>
     internal class RdsDocumentPlan : ObservableObject
     {
-        RdsDocumentPlan(DocumentJobModel job)
+        RdsDocumentPlan(IDocumentJob job)
         {
             Job = job;
         }
 
-        public DocumentJobModel Job { get; }
+        public IDocumentJob Job { get; }
         public MainDataModel MainData => Job.MainData;
         ViewStateManager ViewStates => Job.ViewStates;
 
@@ -39,12 +39,15 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         /// <summary> Printed in the header. Defaults to whether the main robot has DCS objects or CPC zones </summary>
         public bool DcsRequired { get => _dcsRequired; set => SetProperty(ref _dcsRequired, value); }
 
+        /// <summary> Whether the categories say DCS is used, which DcsRequired and the DCS slides start from </summary>
+        bool DefaultDcsRequired { get; set; }
+
         public string DefaultFileName => $"rds_{(string.IsNullOrWhiteSpace(MainData.RobotName) ? "robot" : MainData.RobotName.ToLowerInvariant())}.pptx";
 
         #region Building
 
-        /// <summary> Requires the job's view state to have been generated, so its category registry is populated </summary>
-        public static RdsDocumentPlan Build(DocumentJobModel job)
+        /// <summary> Requires the job's view state to have been generated, so its category registry is populated. No screenshots are taken </summary>
+        public static RdsDocumentPlan Build(IDocumentJob job)
         {
             var categories = job.ViewStates.Categories ?? throw new InvalidOperationException("The categories haven't been assigned yet. Generate the document view state first");
             var container = categories[ObjCategories.MainRobotContainers].OfType<ITxObjectCollection>().FirstOrDefault()
@@ -95,7 +98,8 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
             //The DCS slides are only required when DCS is used, but they're always planned so the user can include them
             var zoneLabels = ZoneLabels(categories);
-            plan.DcsRequired = categories[ObjCategories.MainDcs].Any() || zoneLabels.Any();
+            plan.DefaultDcsRequired = categories[ObjCategories.MainDcs].Any() || zoneLabels.Any();
+            plan.DcsRequired = plan.DefaultDcsRequired;
             var dcsSlides = new List<SlidePlan>
             {
                 new DcsUserModelViewsSlide(job.ViewStates),
@@ -109,7 +113,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
                 setup.ClockwiseTurns = view - 1; //A different side of the robot for each view
                 dcsSlides.Add(new SingleScreenshotSlide($"DCS SafeZones (ISO VIEW {view})", $"DCS SafeZones (ISO VIEW {view})", "CPC Angled Iso", setup));
             }
-            foreach (var slide in dcsSlides) slide.Include = plan.DcsRequired;
+            foreach (var slide in dcsSlides) slide.DefaultInclude = plan.DefaultDcsRequired;
             plan.Slides.AddRange(dcsSlides);
 
             plan.Slides.Add(new PlaceholderSlide("L10 RV Life Estimation", "Paste the image of the L10 RV analysis summary here"));
@@ -118,6 +122,19 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             plan.Tabs.Add(new HeaderInfo(plan));
             plan.Tabs.AddRange(plan.Slides.SelectMany(x => x.Tabs));
             return plan;
+        }
+
+        /// <summary>
+        /// Keeps what the user did on an earlier plan for the same job, e.g. one built before the categories were last edited.
+        /// Slides still planned keep their screenshots and edits, and choices the categories decide are kept unless the categories have changed them
+        /// </summary>
+        public void KeepStateFrom(RdsDocumentPlan previous)
+        {
+            if (previous.DefaultDcsRequired == DefaultDcsRequired) DcsRequired = previous.DcsRequired;
+            foreach (var slide in Slides)
+            {
+                if (previous.Slides.FirstOrDefault(x => x.Key == slide.Key) is SlidePlan previousSlide) slide.KeepStateFrom(previousSlide);
+            }
         }
 
         /// <summary> Shared zones are PLC controlled and restricted zones are robot controlled, whether or not they're CSC zones </summary>

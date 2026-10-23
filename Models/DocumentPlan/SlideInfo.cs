@@ -36,6 +36,17 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             return Lines.Where(x => x.Include).Select(x => $"{x.Label} – {x.Value}")
                 .Concat((AdditionalComments ?? string.Empty).Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries));
         }
+
+        /// <summary> Keeps the additional comments, and the user's edits to each line the categories still give </summary>
+        public void KeepStateFrom(IDocumentPlanTab previous)
+        {
+            if (!(previous is CommentsInfo comments)) return;
+            AdditionalComments = comments.AdditionalComments;
+            for (int i = 0; i < Lines.Count; i++)
+            {
+                if (comments.Lines.FirstOrDefault(x => x.Generated == Lines[i].Generated) is CommentLine kept) Lines[i] = kept;
+            }
+        }
     }
 
     internal class CommentLine : ObservableObject
@@ -44,7 +55,11 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         {
             _label = label;
             _value = value;
+            Generated = (label, value);
         }
+
+        /// <summary> The label and value the line was planned with, before any edits </summary>
+        public (string Label, string Value) Generated { get; }
 
         private string _label;
         public string Label { get => _label; set => SetProperty(ref _label, value); }
@@ -99,6 +114,16 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
                 }
             }
         }
+
+        /// <summary> Keeps the user's edits to, and the position of, each zone's label while the categories still give the same label </summary>
+        public void KeepStateFrom(IDocumentPlanTab previous)
+        {
+            if (!(previous is ZoneLabelsInfo zoneLabels)) return;
+            for (int i = 0; i < Labels.Count; i++)
+            {
+                if (zoneLabels.Labels.FirstOrDefault(x => Equals(x.Zone, Labels[i].Zone) && x.Generated == Labels[i].Generated) is ZoneLabel kept) Labels[i] = kept;
+            }
+        }
     }
 
     internal class ZoneLabel : ObservableObject
@@ -109,10 +134,14 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             ZoneName = zone.Name;
             _title = title;
             _controlText = controlText;
+            Generated = (title, controlText);
         }
 
         public ITxObject Zone { get; }
         public string ZoneName { get; }
+
+        /// <summary> The lines the label was planned with, before any edits. The second depends on the zone's category </summary>
+        public (string Title, string ControlText) Generated { get; }
 
         /// <summary> Static so the zone labels grid's combo box column can list them </summary>
         public static ZoneLabelSide[] SideOptions => (ZoneLabelSide[])Enum.GetValues(typeof(ZoneLabelSide));
@@ -186,6 +215,16 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             ? $"X axis {XAxisAngle:0}°, Y axis {YAxisAngle:0}° (clockwise from pointing right)"
             : "Calculated when the screenshot is taken";
 
+        public void KeepStateFrom(IDocumentPlanTab previous)
+        {
+            if (!(previous is SyncPoseInfo syncPose) || !Equals(syncPose.frame, frame)) return;
+            SynchronizePosition = syncPose.SynchronizePosition;
+            ShowUFrame = syncPose.ShowUFrame;
+            UFrameNumber = syncPose.UFrameNumber;
+            XAxisAngle = syncPose.XAxisAngle;
+            YAxisAngle = syncPose.YAxisAngle;
+        }
+
         /// <summary> Projects the frame's axes onto the screenshot just taken </summary>
         public void UpdateAxes(ViewerCapture capture)
         {
@@ -221,6 +260,8 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         public string Name => "Slides";
         public string TabHeader => Name;
         public List<SlidePlan> Slides { get; }
+        /// <summary> Each slide keeps its own state </summary>
+        public void KeepStateFrom(IDocumentPlanTab previous) { }
     }
 
     /// <summary> The values printed in every slide's header </summary>
@@ -232,6 +273,8 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         public string TabHeader => Name;
         public RdsDocumentPlan Plan { get; }
         public MainDataModel MainData => Plan.MainData;
+        /// <summary> The values belong to the job and the plan, so there's nothing to keep </summary>
+        public void KeepStateFrom(IDocumentPlanTab previous) { }
     }
 
     #endregion

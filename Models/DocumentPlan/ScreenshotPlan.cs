@@ -16,6 +16,9 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         string Name { get; }
         /// <summary> Full name including the slide, e.g. for status messages </summary>
         string TabHeader { get; }
+
+        /// <summary> Takes the content of the same tab from an earlier plan, where it's still valid for this one </summary>
+        void KeepStateFrom(IDocumentPlanTab previous);
     }
 
     /// <summary> One screenshot on a slide, with the view setup that produces it </summary>
@@ -34,7 +37,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         public string TabHeader => $"{Slide.TabName}: {Name}";
 
         /// <summary> Kept for the plan's lifetime, so options changed on it (e.g. clockwise turns) apply to every retake </summary>
-        public ViewSetupBase Setup { get; }
+        public ViewSetupBase Setup { get; private set; }
 
         /// <summary> Raised straight after a capture, while the camera still matches the image </summary>
         public event Action<ViewerCapture> Captured;
@@ -76,6 +79,20 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             Preview = LoadPreview(Png);
             Status = $"Captured {DateTime.Now:HH:mm:ss}";
             Captured?.Invoke(capture);
+        }
+
+        public void KeepStateFrom(IDocumentPlanTab previous)
+        {
+            if (!(previous is ScreenshotPlan screenshot) || screenshot.Setup.GetType() != Setup.GetType()) return;
+
+            //The earlier setup has the options changed on it and anything it worked out when the view was set up, e.g. where to crop
+            Setup = screenshot.Setup;
+            OnPropertyChanged(nameof(ClockwiseTurns));
+            PixelWidth = screenshot.PixelWidth;
+            PixelHeight = screenshot.PixelHeight;
+            Png = screenshot.Png;
+            Preview = screenshot.Preview;
+            Status = screenshot.Status;
         }
 
         static BitmapSource LoadPreview(byte[] png)

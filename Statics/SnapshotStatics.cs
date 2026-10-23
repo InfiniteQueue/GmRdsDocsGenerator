@@ -13,5 +13,11 @@ namespace GmRdsDocsGenerator.Statics
         {
             snapshot.Apply(new TxApplySnapshotParams() { ObjectsColor = true, ObjectsVisibility = true, ObjectsViewingMode = true });
         }
+
+        /// <summary> Only the colours, leaving what's shown or hidden as it is </summary>
+        public static void LoadColors(this TxSnapshot snapshot)
+        {
+            snapshot.Apply(new TxApplySnapshotParams() { ObjectsColor = true });
+        }
     }
 }

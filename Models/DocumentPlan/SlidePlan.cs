@@ -9,19 +9,35 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     /// <summary> One slide of the RDS document: its screenshots, any extra information the user can review, and how it's laid out </summary>
     internal abstract class SlidePlan : ObservableObject
     {
-        protected SlidePlan(string title, string tabName)
+        /// <param name="key"> Identifies the slide when the plan is rebuilt, when its tab name can change. Defaults to the tab name </param>
+        protected SlidePlan(string title, string tabName, string key = null)
         {
             Title = title;
             TabName = tabName;
+            Key = key ?? tabName;
         }
 
         /// <summary> Heading printed on the slide </summary>
         public string Title { get; }
         /// <summary> Distinguishes repeated slides in the control's tabs, e.g. one per EOAT </summary>
         public string TabName { get; }
+        /// <summary> The same for this slide in every plan built for the job, so what the user did on it can be kept when the plan is rebuilt </summary>
+        public string Key { get; }
 
         private bool _include = true;
         public bool Include { get => _include; set => SetProperty(ref _include, value); }
+
+        private bool _defaultInclude = true;
+        /// <summary> Whether the categories say the slide is needed. Setting it also includes or leaves out the slide </summary>
+        public bool DefaultInclude
+        {
+            get => _defaultInclude;
+            set
+            {
+                _defaultInclude = value;
+                Include = value;
+            }
+        }
 
         public List<ScreenshotPlan> Screenshots { get; } = new List<ScreenshotPlan>();
 
@@ -35,6 +51,19 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             var screenshot = new ScreenshotPlan(this, name, setup);
             Screenshots.Add(screenshot);
             return screenshot;
+        }
+
+        /// <summary>
+        /// Keeps what the user did on the same slide of an earlier plan: whether it's included, unless the categories have changed whether it's needed,
+        /// and the content of each of its tabs that's still planned
+        /// </summary>
+        public void KeepStateFrom(SlidePlan previous)
+        {
+            if (previous.DefaultInclude == DefaultInclude) Include = previous.Include;
+            foreach (var tab in Tabs)
+            {
+                if (previous.Tabs.FirstOrDefault(x => x.GetType() == tab.GetType() && x.Name == tab.Name) is IDocumentPlanTab previousTab) tab.KeepStateFrom(previousTab);
+            }
         }
 
         public abstract void Compose(PptxSlide slide);
