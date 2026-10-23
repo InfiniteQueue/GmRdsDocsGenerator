@@ -49,7 +49,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             RecolorCategories(ObjCategories.CPCRestrictedZones, ObjCategories.CPCRestrictedZonesCSC, ObjCategories.CPCSharedZones, ObjCategories.CPCSharedZonesCSC,
                 ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.MainDcs, ObjCategories.Tooling,
                 ObjCategories.OtherRobotsContainers, ObjCategories.OtherTxRobots, ObjCategories.Fencing, ObjCategories.Risers, ObjCategories.EOAT,
-                ObjCategories.MainEOATToolChangers);
+                ObjCategories.MainEOATToolChangers, ObjCategories.MainProduct, ObjCategories.OtherRobotProduct);
 
 
             HideCables();

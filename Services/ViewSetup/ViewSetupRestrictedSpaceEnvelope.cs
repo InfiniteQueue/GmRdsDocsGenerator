@@ -35,7 +35,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             RecolorCategories(ObjCategories.RestrictedVolume, ObjCategories.Tooling, ObjCategories.OtherRobotsContainers, ObjCategories.OtherTxRobots,
                 ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.Risers, ObjCategories.EOAT,
-                ObjCategories.MainEOATToolChangers, ObjCategories.Fencing);
+                ObjCategories.MainEOATToolChangers, ObjCategories.Fencing, ObjCategories.MainProduct, ObjCategories.OtherRobotProduct);
             foreach (var item in viewStateRegistry.Categories[ObjCategories.MainRobotContainers]) ((ITxDisplayableObject)item).RestoreColor();
             viewStateRegistry.Categories.ApplyCategoryColor(ObjCategories.EOAT);
             viewStateRegistry.Categories.ApplyCategoryColor(ObjCategories.Risers);
