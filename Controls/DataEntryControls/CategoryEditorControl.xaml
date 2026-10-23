@@ -15,16 +15,14 @@
         <DockPanel DockPanel.Dock="Top">
             <WrapPanel DockPanel.Dock="Left">
                 <Button Content="Load document view" Click="LoadDocumentView_Click"
-                        ToolTip="Shows the saved document view in Process Simulate, undoing display changes made since it was saved"/>
-                <Button Content="Overwrite document view" Click="OverwriteDocumentView_Click"
-                        ToolTip="Saves the colours and visibility shown in Process Simulate now as the document view"/>
+                        ToolTip="Shows the display as it was before the document was started, with the categorised objects in their category colours"/>
                 <Button Content="Unassign selected" Click="UnassignSelected_Click"
-                        ToolTip="Removes the objects selected in Process Simulate from their categories and gives them back their original colour"/>
+                        ToolTip="Removes the objects selected in Process Simulate from their categories and gives them back the colour they had before they were categorised"/>
             </WrapPanel>
             <TextBlock x:Name="txtStatus" VerticalAlignment="Center" Margin="6,0" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
         <TextBlock DockPanel.Dock="Top" Margin="4,2" TextWrapping="Wrap" Foreground="Gray"
-                   Text="Select objects in Process Simulate, or in this list, then assign them to a category. Each assignment is made on the saved document view, which is then saved again."/>
+                   Text="Select objects in Process Simulate, or in this list, then assign them to a category. Objects get back the colour they had before they were categorised when they're unassigned."/>
         <!--One group per category, including empty ones, so objects can be assigned to any of them-->
         <ListBox x:Name="lstObjects" SelectionMode="Extended" SelectionChanged="lstObjects_SelectionChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.ItemTemplate>

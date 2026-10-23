@@ -15,20 +15,8 @@ namespace GmRdsDocsGenerator.Models
     internal class ViewStateManager
     {
         public TxSnapshot OriginalViewSnapshot { get; set; }
-        public TxSnapshot DocumentViewSnapshot { get; set; }
 
-        CategoryRegistry _categories;
-        public CategoryRegistry Categories
-        {
-            get => _categories;
-            private set
-            {
-                if (_categories != null) _categories.CollectionChanged -= this._categories_CollectionChanged;
-                _categories = value;
-                if (_categories != null) _categories.CollectionChanged += this._categories_CollectionChanged;
-
-            }
-        }
+        public CategoryRegistry Categories { get; private set; }
 
         ViewSetupBase activeView;
         /// <summary> Disposes the previous view, then sets up the assigned one. Assign null to return to the document view </summary>
@@ -37,18 +25,12 @@ namespace GmRdsDocsGenerator.Models
             get => activeView;
             set
             {
-                activeView?.Dispose();
+                var previous = activeView;
+                previous?.Dispose();
                 activeView = value;
-                activeView?.Setup();
+                if (activeView != null) activeView.Setup();
+                else if (previous != null) LoadDocumentView();
             }
-        }
-
-        /// <summary> Set while several category changes are made at once, so the document view is only saved after the last of them </summary>
-        bool savingPaused;
-
-        private void _categories_CollectionChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
-        {
-            if (!savingPaused) OverwriteDocumentViewStateWithCurrentView();
         }
 
         public ViewStateManager() { }
@@ -62,15 +44,7 @@ namespace GmRdsDocsGenerator.Models
             var objectLists = SimObjectScanLists.GenerateNew();
 
             Categories = new CategoryRegistry();
-            savingPaused = true; //Saved once everything has been assigned
-            try
-            {
-                AssignDefaultCategories(mainObjects, objectLists);
-            }
-            finally
-            {
-                savingPaused = false;
-            }
+            AssignDefaultCategories(mainObjects, objectLists);
 
             foreach (var item in TxApplication.ActiveDocument.OperationRoot.GetDirectDescendants(new TxTypeFilter(typeof(ITxDisplayableObject))).OfType<ITxDisplayableObject>()) item.Blank();
 
@@ -85,8 +59,6 @@ namespace GmRdsDocsGenerator.Models
                 Debug.WriteLine(item.Name);
                 item.Blank();
             }
-
-            OverwriteDocumentViewStateWithCurrentView();
         }
 
         void AssignDefaultCategories(SimObjectsModel mainObjects, SimObjectScanLists objectLists)
@@ -128,70 +100,35 @@ namespace GmRdsDocsGenerator.Models
             }
         }
 
-        public void OverwriteDocumentViewStateWithCurrentView()
-        {
-            Debug.WriteLine("Saving document view snapshot");
-            var replaced = DocumentViewSnapshot;
-            DocumentViewSnapshot = TxApplication.ActiveDocument.PhysicalRoot.CreateSnapshot(new TxSnapshotCreationData("DocumentView"));
-            //Snapshots are added to the study, so remove the one this replaces rather than leaving one behind for every save
-            DeleteSnapshot(replaced);
-        }
-
-        /// <summary> Shows the display as it was before the document view was generated, then deletes the snapshots this created from the study </summary>
-        public void RestoreOriginalViewAndDeleteSnapshots()
+        /// <summary> Shows the display as it was before the document view was generated, with the categorised objects in their category colours </summary>
+        public void LoadDocumentView()
         {
             OriginalViewSnapshot?.LoadDisplayData();
-            DeleteSnapshot(DocumentViewSnapshot);
-            DeleteSnapshot(OriginalViewSnapshot);
-            DocumentViewSnapshot = null;
+            Categories?.ColorAllItems();
+        }
+
+        /// <summary> Shows the display as it was before the document view was generated, then deletes the snapshot of it from the study </summary>
+        public void RestoreOriginalViewAndDeleteSnapshot()
+        {
+            if (OriginalViewSnapshot == null) return;
+            OriginalViewSnapshot.LoadDisplayData();
+            if (OriginalViewSnapshot.IsValid() && OriginalViewSnapshot.CanBeDeleted) OriginalViewSnapshot.Delete();
             OriginalViewSnapshot = null;
         }
 
-        static void DeleteSnapshot(TxSnapshot snapshot)
-        {
-            if (snapshot != null && snapshot.IsValid() && snapshot.CanBeDeleted) snapshot.Delete();
-        }
-
         /// <summary>
-        /// Assigns objects to a category on top of the saved document view, then saves the result as the document view,
-        /// so display changes made in Process Simulate since it was last saved aren't kept
+        /// Assigns objects to a category, then gives the categorised objects inside them their category colour again,
+        /// as changing an object's colour changes the colour of everything inside it
         /// </summary>
         /// <param name="category"> Null to remove the objects from their categories </param>
         public void AssignCategory(IList<ITxDisplayableObject> objects, ObjCategories? category)
         {
-            DocumentViewSnapshot?.LoadDisplayData();
-            savingPaused = true;
-            try
+            foreach (var obj in objects)
             {
-                foreach (var obj in objects)
-                {
-                    if (category is ObjCategories assigned) Categories.AssignItem(obj, assigned);
-                    else Categories.RemoveItem(obj);
-                }
-                //Without a category colour the objects would keep the one they had, so give everything its original colour back and recolour the categories
-                if (!(category is ObjCategories target) || CategoryRegistry.CategoryColors[target] == null)
-                {
-                    OriginalViewSnapshot?.LoadColors();
-                    Categories.ColorAllItems();
-                }
+                if (category is ObjCategories assigned) Categories.AssignItem(obj, assigned);
+                else Categories.UnassignItem(obj);
             }
-            finally
-            {
-                savingPaused = false;
-            }
-            OverwriteDocumentViewStateWithCurrentView();
-        }
-
-        public void AssignObjectCategory(ITxDisplayableObject dispObj, ObjCategories? category)
-        {
-            if (category != null)
-            {
-                Categories.AssignItem(dispObj, category.Value);
-            }
-            else
-            {
-                Categories.UnassignItem(this, dispObj);
-            }
+            Categories.ColorItemsWithin(objects);
         }
     }
 }

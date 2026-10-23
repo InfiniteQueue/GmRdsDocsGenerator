@@ -34,11 +34,6 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
             documentJobObject.ViewStates.GenerateDefaultDocumentViewState(documentJobObject.SimObjects);
         }
 
-        private void btnOverwrite_Click(object sender, RoutedEventArgs e)
-        {
-            documentJobObject.ViewStates.OverwriteDocumentViewStateWithCurrentView();
-        }
-
         private void btnRestore_Click(object sender, RoutedEventArgs e)
         {
             documentJobObject.ViewStates.OriginalViewSnapshot?.LoadDisplayData();

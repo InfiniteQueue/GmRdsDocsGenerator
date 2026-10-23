@@ -16,7 +16,6 @@
     </UserControl.Resources>
     <StackPanel Orientation="Vertical">
         <Button x:Name="btnAutoViewSetup" Content="Build document view state from assigned parts" Click="btnAutoViewSetup_Click"/>
-        <Button x:Name="btnOverwrite" Content="Write current view to document view state" Click="btnOverwrite_Click"/>
         <Button x:Name="btnRestore" Content="Restore original cell view state" Click="btnRestore_Click"/>
     </StackPanel>
 </UserControl>

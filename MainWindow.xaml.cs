@@ -39,8 +39,8 @@ namespace GmRdsDocsGenerator
         }
         void DisposeView()
         {
-            //Runs on both Closing and Closed, but the snapshots are cleared the first time
-            ctrlRobotDocument?.Job?.ViewStates?.RestoreOriginalViewAndDeleteSnapshots();
+            //Runs on both Closing and Closed, but the snapshot is cleared the first time
+            ctrlRobotDocument?.Job?.ViewStates?.RestoreOriginalViewAndDeleteSnapshot();
         }
 
         private void RestoreBackground()

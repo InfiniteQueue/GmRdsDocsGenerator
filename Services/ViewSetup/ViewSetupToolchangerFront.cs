@@ -33,9 +33,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
         protected override void PerformSetup()
         {
-            viewStateRegistry.DocumentViewSnapshot.LoadDisplayData();
-
-
             HideAll();
             var viewer = TxApplication.ViewersManager.GraphicViewer;
             var robotContainer = viewStateRegistry.Categories[Models.CategoryRegistry.ObjCategories.MainRobotContainers].FirstOrDefault();
@@ -57,7 +54,9 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
 
             var disp = (ITxDisplayableObject)robotContainer;
-            disp.Display();
+            DisplayCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot);
+            RecolorCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.Risers);
+            //Also reverts the toolchanger inside it, which is shown in its own colours
             disp.RestoreColor();
             foreach (var eoat in viewStateRegistry.Categories[ObjCategories.EOAT]) ((ITxDisplayableObject)eoat).Blank();
 

@@ -15,9 +15,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
     {
         protected override void PerformSetup()
         {
-            viewStateRegistry.DocumentViewSnapshot.LoadDisplayData();
-
-
             HideAll();
             var viewer = TxApplication.ViewersManager.GraphicViewer;
             var robotContainer = viewStateRegistry.Categories[Models.CategoryRegistry.ObjCategories.MainRobotContainers].FirstOrDefault();
@@ -32,11 +29,12 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             ZoomToFitWithMargin(viewer);
 
-            DisplayAll(viewStateRegistry.Categories[ObjCategories.Tooling]);
-            DisplayAll(viewStateRegistry.Categories[ObjCategories.OtherRobotsContainers]);
-            DisplayAll(viewStateRegistry.Categories[ObjCategories.MainRobotContainers]);
-            DisplayAll(viewStateRegistry.Categories[ObjCategories.Fencing]);
+            DisplayCategories(ObjCategories.Tooling, ObjCategories.OtherRobotsContainers, ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot,
+                ObjCategories.MainRobotToolChanger, ObjCategories.Fencing);
 
+            RecolorCategories(ObjCategories.RestrictedVolume, ObjCategories.Tooling, ObjCategories.OtherRobotsContainers, ObjCategories.OtherTxRobots,
+                ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.Risers, ObjCategories.EOAT,
+                ObjCategories.MainEOATToolChangers, ObjCategories.Fencing);
             foreach (var item in viewStateRegistry.Categories[ObjCategories.MainRobotContainers]) ((ITxDisplayableObject)item).RestoreColor();
             viewStateRegistry.Categories.ApplyCategoryColor(ObjCategories.EOAT);
             viewStateRegistry.Categories.ApplyCategoryColor(ObjCategories.Risers);

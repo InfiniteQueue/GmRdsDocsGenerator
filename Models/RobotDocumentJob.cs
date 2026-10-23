@@ -40,7 +40,7 @@ namespace GmRdsDocsGenerator.Models
             catch
             {
                 //The job is discarded, so put back what was shown before it started changing the display
-                job.ViewStates.OriginalViewSnapshot?.LoadDisplayData();
+                job.ViewStates.RestoreOriginalViewAndDeleteSnapshot();
                 throw;
             }
             return job;

@@ -60,10 +60,8 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
         }
         void AssignSelectedObjectCategory(ObjCategories? objCategory)
         {
-            foreach (var item in TxApplication.ActiveSelection.GetFilteredItems(new TxTypeFilter(typeof(ITxDisplayableObject))).OfType<ITxDisplayableObject>())
-            {
-                JobModel?.ViewStates?.AssignObjectCategory(item, objCategory);
-            }
+            var selected = TxApplication.ActiveSelection.GetFilteredItems(new TxTypeFilter(typeof(ITxDisplayableObject))).OfType<ITxDisplayableObject>().ToList();
+            JobModel?.ViewStates?.AssignCategory(selected, objCategory);
         }
 
         void ColourSelectedObjects(TxColor color)

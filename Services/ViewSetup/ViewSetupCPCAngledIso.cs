@@ -18,9 +18,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
         protected override void PerformSetup()
         {
-            viewStateRegistry.DocumentViewSnapshot.LoadDisplayData();
-
-
             HideAll();
             var viewer = TxApplication.ViewersManager.GraphicViewer;
             var robotContainer = viewStateRegistry.Categories[Models.CategoryRegistry.ObjCategories.MainRobotContainers].FirstOrDefault();
@@ -39,21 +36,20 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             DisplayAll(allCPC);
             foreach (var item in allCPC.OfType<ITxDisplayableObject>()) item.DisplayMode = TxDisplayMode.Shaded;
 
-            DisplayAll(viewStateRegistry.Categories[ObjCategories.MainRobotContainers]);
-            DisplayAll(viewStateRegistry.Categories[ObjCategories.MainDcs]);
+            DisplayCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.MainDcs);
 
             //Todo: Examine why the cpc zones get converted to wireframes
             //foreach (var item in allCPC) ((ITxDisplayableObject)item).DisplayMode = TxDisplayMode.Shaded;
 
             ZoomToFitWithMargin(viewer);
 
-            DisplayAll(viewStateRegistry.Categories[ObjCategories.Tooling]);
-            DisplayAll(viewStateRegistry.Categories[ObjCategories.OtherRobotsContainers]);
-            DisplayAll(viewStateRegistry.Categories[ObjCategories.Fencing]);
+            DisplayCategories(ObjCategories.Tooling, ObjCategories.OtherRobotsContainers, ObjCategories.Fencing);
 
             //foreach (var item in viewStateRegistry.Categories[ObjCategories.MainRobotContainers]) ((ITxDisplayableObject)item).RestoreColor();
-            viewStateRegistry.Categories.ApplyCategoryColor(ObjCategories.EOAT);
-            viewStateRegistry.Categories.ApplyCategoryColor(ObjCategories.Risers);
+            RecolorCategories(ObjCategories.CPCRestrictedZones, ObjCategories.CPCRestrictedZonesCSC, ObjCategories.CPCSharedZones, ObjCategories.CPCSharedZonesCSC,
+                ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.MainDcs, ObjCategories.Tooling,
+                ObjCategories.OtherRobotsContainers, ObjCategories.OtherTxRobots, ObjCategories.Fencing, ObjCategories.Risers, ObjCategories.EOAT,
+                ObjCategories.MainEOATToolChangers);
 
             HideCables();
 

@@ -16,14 +16,12 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
         protected override void PerformSetup()
         {
-            viewStateRegistry.DocumentViewSnapshot.LoadDisplayData();
+            HideAll();
 
             var viewer = TxApplication.ViewersManager.GraphicViewer;
             var robotContainer = viewStateRegistry.Categories[Models.CategoryRegistry.ObjCategories.MainRobotContainers].FirstOrDefault();
             var robot = ((ITxObjectCollection)robotContainer).GetAllDescendants(new TxTypeFilter(typeof(ITxRobot))).FirstOrDefault();
             OrientCameraRearIso(viewer, robot);
-
-            HideAll();
 
             var robotEquipment = viewStateRegistry.Categories[Models.CategoryRegistry.ObjCategories.MainRobotContainers].FirstOrDefault();
 
@@ -36,10 +34,13 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             ZoomToFitWithMargin(viewer);
 
             var disp = (ITxDisplayableObject)robotEquipment;
-            disp.Display();
-            disp.RestoreColor();
+            DisplayCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger);
             //EOAT inside the robot container are shown along with it, so hide the others again
             BlankAll(otherEoat);
+
+            RecolorCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger,
+                ObjCategories.Risers, ObjCategories.EOAT, ObjCategories.MainEOATToolChangers);
+            disp.RestoreColor();
 
             BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
             HideCables();

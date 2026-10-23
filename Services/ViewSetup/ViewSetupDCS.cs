@@ -17,9 +17,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         protected void BaseDcsSetup()
         {
 
-            var graphicViewer = TxApplication.ViewersManager.GraphicViewer;
-            viewStateRegistry.DocumentViewSnapshot.LoadDisplayData();
             HideAll();
+            var graphicViewer = TxApplication.ViewersManager.GraphicViewer;
 
             var robot = ((ITxObjectCollection)viewStateRegistry.Categories[ObjCategories.MainRobotContainers].FirstOrDefault()).GetAllDescendants(new TxTypeFilter(typeof(TxRobot))).OfType<TxRobot>().FirstOrDefault();
             var homePose = (TxPose)robot.PoseList.FirstOrDefault(x => x.Name.ToLower() == "home");
@@ -36,7 +35,9 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 Debug.WriteLine(item.Name);
             }
 
-            DisplayAll(viewStateRegistry.Categories[ObjCategories.MainDcs]);
+            DisplayCategories(ObjCategories.MainDcs, ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.MainProduct);
+            RecolorCategories(ObjCategories.MainDcs, ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger,
+                ObjCategories.MainProduct, ObjCategories.Risers, ObjCategories.EOAT, ObjCategories.MainEOATToolChangers);
 
             var robotContainer = viewStateRegistry.Categories[ObjCategories.MainRobotContainers].FirstOrDefault();
 
@@ -46,9 +47,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             {
                 ((ITxDisplayableObject)item).Color = GMColours.DcsModel;
             }
-
-            DisplayAll(viewStateRegistry.Categories[ObjCategories.MainRobotContainers]);
-            DisplayAll(viewStateRegistry.Categories[ObjCategories.MainProduct]);
 
             ZoomToFitWithMargin(graphicViewer);
 

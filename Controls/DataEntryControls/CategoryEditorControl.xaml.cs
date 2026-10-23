@@ -110,16 +110,17 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
 
         private void LoadDocumentView_Click(object sender, RoutedEventArgs e)
         {
-            if (!(Job?.ViewStates?.DocumentViewSnapshot is TxSnapshot snapshot)) return;
-            snapshot.LoadDisplayData();
-            txtStatus.Text = "Loaded the document view";
-        }
-
-        private void OverwriteDocumentView_Click(object sender, RoutedEventArgs e)
-        {
             if (Job?.ViewStates == null) return;
-            Job.ViewStates.OverwriteDocumentViewStateWithCurrentView();
-            txtStatus.Text = "Saved what's shown in Process Simulate as the document view";
+            Mouse.OverrideCursor = Cursors.Wait;
+            try
+            {
+                Job.ViewStates.LoadDocumentView();
+                txtStatus.Text = "Loaded the document view";
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+            }
         }
     }
 

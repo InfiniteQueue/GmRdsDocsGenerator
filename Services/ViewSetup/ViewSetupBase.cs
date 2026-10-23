@@ -32,7 +32,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         public void Dispose()
         {
             Cleanup();
-            viewStateRegistry?.DocumentViewSnapshot?.LoadDisplayData();
         }
 
         protected static void DisplayAll(IEnumerable<ITxObject> objects)
@@ -66,6 +65,21 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         protected void RecolorCategory(CategoryRegistry.ObjCategories category)
         {
             viewStateRegistry.Categories.ApplyCategoryColor(category);
+        }
+
+        /// <summary>
+        /// Gives the categories' objects their category colours, as previous views may have changed them.
+        /// Objects inside others are coloured after them, so they keep their own category's colour
+        /// </summary>
+        protected void RecolorCategories(params CategoryRegistry.ObjCategories[] categories)
+        {
+            viewStateRegistry.Categories.ApplyCategoryColors(categories);
+        }
+
+        /// <summary> Displays every object in the categories </summary>
+        protected void DisplayCategories(params CategoryRegistry.ObjCategories[] categories)
+        {
+            foreach (var category in categories) DisplayAll(viewStateRegistry.Categories[category]);
         }
 
         /// <summary>

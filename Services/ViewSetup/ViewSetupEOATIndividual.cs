@@ -17,9 +17,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         public int EOATIndex { get; set;  }
         protected override void PerformSetup()
         {
-            viewStateRegistry.DocumentViewSnapshot.LoadDisplayData();
-
-
             HideAll();
             var viewer = TxApplication.ViewersManager.GraphicViewer;
             var robotContainer = viewStateRegistry.Categories[Models.CategoryRegistry.ObjCategories.MainRobotContainers].FirstOrDefault();
@@ -42,10 +39,13 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
 
             var disp = (ITxDisplayableObject)robotEquipment;
-            disp.Display();
-            disp.RestoreColor();
+            DisplayCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger);
             //EOAT inside the robot container are shown along with it, so hide the others again
             BlankAll(OtherEoat(allEoat, EOATIndex));
+
+            RecolorCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger,
+                ObjCategories.Risers, ObjCategories.EOAT, ObjCategories.MainEOATToolChangers);
+            disp.RestoreColor();
 
 
             BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
