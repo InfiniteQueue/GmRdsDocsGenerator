@@ -155,10 +155,10 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
         /// <summary> Every category, in the order they're coloured </summary>
         public static IReadOnlyList<CategoryEntry> All { get; } = new[]
         {
-            new CategoryEntry(ObjCategories.MainRobotContainers, "Main Robot"),
+            new CategoryEntry(ObjCategories.MainRobotContainers, "Main Robot (Equipment)"),
             new CategoryEntry(ObjCategories.MainTxRobot, "Main Robot (TxRobot)"),
             new CategoryEntry(ObjCategories.MainDcs, "Main DCS"),
-            new CategoryEntry(ObjCategories.OtherRobotsContainers, "Robots"),
+            new CategoryEntry(ObjCategories.OtherRobotsContainers, "Robots (Equipment)"),
             new CategoryEntry(ObjCategories.OtherTxRobots, "Robots (TxRobots)"),
             new CategoryEntry(ObjCategories.EOAT, "EOAT"),
             new CategoryEntry(ObjCategories.Risers, "Risers"),
