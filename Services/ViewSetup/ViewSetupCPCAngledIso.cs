@@ -55,7 +55,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             viewStateRegistry.Categories.ApplyCategoryColor(ObjCategories.EOAT);
             viewStateRegistry.Categories.ApplyCategoryColor(ObjCategories.Risers);
 
-            ColorOtherRobotsGrey();
             HideCables();
 
             FeatureLineShadedView();
@@ -83,16 +82,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         {
             var manager = TxApplication.CommandsManager;
             manager.ExecuteCommand("GraphicViewer.ShadedMode");
-        }
-        void ColorOtherRobotsGrey()
-        {
-            foreach(var item in viewStateRegistry.Categories[ObjCategories.OtherRobotsContainers])
-            {
-                var robot = ((ITxObjectCollection)item).GetAllDescendants(new TxTypeFilter(typeof(TxRobot))).FirstOrDefault();
-                var robotEquipment = SimObjectRetrieval.StepUpParents(robot).FirstOrDefault(x => x is ITxComponent component && component.IsEquipment);
-
-                if (robotEquipment is ITxDisplayableObject displayable) displayable.Color = GMColours.Gray1;
-            }
         }
     }
 }
