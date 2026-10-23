@@ -16,6 +16,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
         protected override void PerformSetup()
         {
+            TxApplication.ActiveSelection.Clear();
             HideAll();
             var viewer = TxApplication.ViewersManager.GraphicViewer;
             var robotContainer = viewStateRegistry.Categories[Models.CategoryRegistry.ObjCategories.MainRobotContainers].FirstOrDefault();

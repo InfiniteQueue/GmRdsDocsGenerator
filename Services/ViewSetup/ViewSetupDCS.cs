@@ -16,7 +16,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
         protected void BaseDcsSetup()
         {
-
             HideAll();
             var graphicViewer = TxApplication.ViewersManager.GraphicViewer;
 
