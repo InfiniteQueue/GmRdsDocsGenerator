@@ -104,6 +104,20 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
 
             pnlRobotChoice.Visibility = Visibility.Collapsed;
             tabsJob.Visibility = Visibility.Visible;
+
+            MoveRobotsToHome();
+        }
+
+        private void MoveRobotsToHome()
+        {
+            TxObjectList robots = TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxRobot)));
+
+            foreach (TxRobot robot in robots)
+            {
+                TxPose homePose = robot.PoseList.FirstOrDefault(x => x.Name.ToLower().Contains("at home")) as TxPose;
+                if (homePose == null) homePose = robot.PoseList.FirstOrDefault(x => x.Name.ToLower().Contains("start")) as TxPose;
+                if (homePose != null) robot.CurrentPose = homePose.PoseData;
+                }
+            }
         }
     }
-}
