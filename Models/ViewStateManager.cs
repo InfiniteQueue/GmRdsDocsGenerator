@@ -131,7 +131,25 @@ namespace GmRdsDocsGenerator.Models
         public void OverwriteDocumentViewStateWithCurrentView()
         {
             Debug.WriteLine("Saving document view snapshot");
+            var replaced = DocumentViewSnapshot;
             DocumentViewSnapshot = TxApplication.ActiveDocument.PhysicalRoot.CreateSnapshot(new TxSnapshotCreationData("DocumentView"));
+            //Snapshots are added to the study, so remove the one this replaces rather than leaving one behind for every save
+            DeleteSnapshot(replaced);
+        }
+
+        /// <summary> Shows the display as it was before the document view was generated, then deletes the snapshots this created from the study </summary>
+        public void RestoreOriginalViewAndDeleteSnapshots()
+        {
+            OriginalViewSnapshot?.LoadDisplayData();
+            DeleteSnapshot(DocumentViewSnapshot);
+            DeleteSnapshot(OriginalViewSnapshot);
+            DocumentViewSnapshot = null;
+            OriginalViewSnapshot = null;
+        }
+
+        static void DeleteSnapshot(TxSnapshot snapshot)
+        {
+            if (snapshot != null && snapshot.IsValid() && snapshot.CanBeDeleted) snapshot.Delete();
         }
 
         /// <summary>
