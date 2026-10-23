@@ -85,6 +85,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             FeatureLineShadedView();
 
+            BlankOverlappingDcs();
         }
 
         protected override void Cleanup()
@@ -112,6 +113,56 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 item.DisplayMode = TxDisplayMode.Shaded;
             }
 
+        }
+
+        private void BlankOverlappingDcs()
+        {
+            // select all DEVICES 
+
+            TxObjectList device_list = TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(ITxDevice)));
+
+            foreach (ITxDevice device_object in device_list)
+            {
+                // find all line_seg devices
+
+                if (device_object.Name.Contains("line_seg"))
+                {
+                    // handle only lineseg that are visible
+
+                    ITxDisplayableObject line_seg = device_object as ITxDisplayableObject;
+
+                    string visible = "" + line_seg.Visibility;
+
+                    if (visible == "Partial" | visible == "All")
+                    {
+
+                        line_seg.Display();
+
+                        // find all device joints
+
+                        TxObjectList lineseg_joints = device_object.AllJointsAfterCompilation;
+
+                        foreach (TxJoint joint_name in lineseg_joints)
+                        {
+                            // find kinematic link
+
+                            TxKinematicLink lineseg_links = joint_name.ChildLink;
+
+                            // blank non used joint geometry
+
+                            if (joint_name.CurrentValue == 0)
+                            {
+
+                                lineseg_links.Blank();
+                            }
+                        }
+                    }
+                }
+
+            }
+
+
+            TxApplication.RefreshDisplay();
         }
     }
 }
