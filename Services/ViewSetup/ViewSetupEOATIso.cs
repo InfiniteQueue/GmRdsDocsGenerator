@@ -45,6 +45,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
             HideCables();
 
+            HideOversizedEoatParts();
             ZoomToFitWithMargin(viewer);
 
             RecolorCategory(ObjCategories.Risers);

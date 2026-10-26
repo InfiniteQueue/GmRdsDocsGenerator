@@ -48,6 +48,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 item.Transparency = 0.24705882370471954;
             }
 
+            HideOversizedEoatParts();
             ZoomToFitWithMargin(graphicViewer);
 
             //RestoreColor on the robot container above also reverts its riser and tool changer, so reapply their category colours

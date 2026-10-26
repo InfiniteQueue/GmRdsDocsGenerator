@@ -50,6 +50,47 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         public void Setup()
         {
             PerformSetup();
+            //Displaying a container displays everything inside it again, so this is repeated once the view's objects are all displayed
+            HideOversizedEoatParts();
+        }
+
+        /// <summary> Largest size in mm, along any world axis, of a displayed EOAT part before it's taken to be stray geometry and hidden </summary>
+        const double MaxEoatPartSize = 3000;
+
+        /// <summary>
+        /// Hides the lowest-level parts of the displayed EOAT whose displayed geometry is over MaxEoatPartSize along any axis, as stray geometry
+        /// far from the tool would make it tiny once zoomed to fit. Measures only what's displayed, as CalculateBoundingBox can be far larger than the part,
+        /// e.g. hundreds of metres for a small annotation group
+        /// </summary>
+        protected void HideOversizedEoatParts()
+        {
+            var displayedEoat = viewStateRegistry.Categories[CategoryRegistry.ObjCategories.EOAT].OfType<ITxDisplayableObject>()
+                .Where(x => x.Visibility == TxDisplayableObjectVisibility.All || x.Visibility == TxDisplayableObjectVisibility.Partial);
+            foreach (var eoat in displayedEoat)
+            {
+                foreach (var part in Children(eoat).SelectMany(LowestLevelParts))
+                {
+                    if (!(part is ITxDisplayableObject displayable)) continue;
+                    var box = new TxBoundingBoxCalculator(new TxObjectList { part }).CalculateVisibleObjectsBoundingBox();
+                    //A part with nothing displayed has an empty box, whose infinite bounds fail the comparison
+                    var size = box.Higher - box.Lower;
+                    if (size.X > MaxEoatPartSize || size.Y > MaxEoatPartSize || size.Z > MaxEoatPartSize)
+                    {
+                        Debug.WriteLine($"Hiding {part.Name} of {eoat.Name}: {size.X:F0} x {size.Y:F0} x {size.Z:F0} mm");
+                        displayable.Blank();
+                    }
+                }
+            }
+        }
+
+        static List<ITxObject> Children(ITxObject obj) =>
+            (obj as ITxObjectCollection)?.GetDirectDescendants(new TxNoTypeFilter()).OfType<ITxObject>().ToList() ?? new List<ITxObject>();
+
+        /// <summary> The object if it has no children, otherwise its descendants without any, e.g. geometry, annotation groups and components whose insides aren't listed </summary>
+        static IEnumerable<ITxObject> LowestLevelParts(ITxObject obj)
+        {
+            var children = Children(obj);
+            return children.Count == 0 ? new[] { obj } : children.SelectMany(LowestLevelParts);
         }
 
         //Generics are used here to allow the static function NewSetup to return a correctly typed instance of the overriding subclass

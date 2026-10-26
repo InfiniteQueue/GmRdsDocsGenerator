@@ -41,6 +41,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             //Todo: Examine why the cpc zones get converted to wireframes
             //foreach (var item in allCPC) ((ITxDisplayableObject)item).DisplayMode = TxDisplayMode.Shaded;
 
+            HideOversizedEoatParts();
             ZoomToFitWithMargin(viewer);
 
             DisplayCategories(ObjCategories.Tooling, ObjCategories.OtherRobotsContainers, ObjCategories.Fencing);

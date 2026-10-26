@@ -32,6 +32,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
 
             BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
+            HideOversizedEoatParts();
             ZoomToFitWithMargin(viewer);
 
             var disp = (ITxDisplayableObject)robotEquipment;
