@@ -20,7 +20,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             viewer.CurrentCamera = new TxCamera(
                 origin,                                                         //Reference point
                 origin + robotOrientation.RotateAndScale(new TxVector(0, 0, 3000)), //Position: above, along robot Z
-                new TxVector(1, 0, 0));       //Up vector: robot front at bottom of image
+                robotOrientation.Transform(new TxVector(0,1,0)) - robotOrientation.Translation );       //Up vector: robot front at bottom of image
             BaseDcsSetup();
         }
     }
