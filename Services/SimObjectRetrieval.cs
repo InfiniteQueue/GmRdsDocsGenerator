@@ -238,7 +238,7 @@ namespace GmRdsDocsGenerator.Services
             foreach(var subFolder in subFolders)
             {
 
-                if ((subFolder as TxFolder).GetAllDescendants(new TxNoTypeFilter()).FirstOrDefault(x => x.Name.ToLower().Contains("restricted")) is ITxObject restrictedVolume) returnDict.Add(folder.Name, restrictedVolume);
+                if ((subFolder as TxFolder).GetAllDescendants(new TxNoTypeFilter()).FirstOrDefault(x => x.Name.ToLower().Contains("restricted")) is ITxObject restrictedVolume) returnDict.Add(subFolder.Name, restrictedVolume);
             }
 
             return returnDict;
