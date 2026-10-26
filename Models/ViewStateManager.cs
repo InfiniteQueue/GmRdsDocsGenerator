@@ -86,6 +86,7 @@ namespace GmRdsDocsGenerator.Models
             Categories.AssignItems(mainObjects.Product.OfType<ITxDisplayableObject>(), ObjCategories.MainProduct);
             Categories.AssignItems(objectLists.AllTooling.OfType<ITxDisplayableObject>(), ObjCategories.Tooling);
 
+            Categories.AssignItem(mainObjects.RestrictedVolume as ITxDisplayableObject, ObjCategories.RestrictedVolume);
             Categories.AssignItems(mainObjects.CPCRestrictedZones.OfType<ITxDisplayableObject>(), ObjCategories.CPCRestrictedZones);
             Categories.AssignItems(mainObjects.CPCRestrictedZonesCSC.OfType<ITxDisplayableObject>(), ObjCategories.CPCRestrictedZonesCSC);
             Categories.AssignItems(mainObjects.CPCSharedZones.OfType<ITxDisplayableObject>(), ObjCategories.CPCSharedZones);
