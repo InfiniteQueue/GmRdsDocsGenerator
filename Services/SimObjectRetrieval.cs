@@ -213,7 +213,7 @@ namespace GmRdsDocsGenerator.Services
 
         static string FirstTwoNameParts(string name)
         {
-            return string.Join("_", name.Split('_').Take(2));
+            return string.Join("_", name.Split('_', ' ').Take(2)).Trim();
         }
 
         /// <summary>
