@@ -124,7 +124,7 @@ namespace GmRdsDocsGenerator.Services
             var toolFrame = (x as ITxObjectCollection).GetAllDescendants(new TxTypeFilter(typeof(TxFrame))).FirstOrDefault(y => y.Name.ToLower() == "toolframe");
 
             return kinematicLinksDescendants
-                .Where(obj => StepUpParents(obj).Any(parent => parent == container) == false)
+                .Where(obj => obj.Name.ToLower().Contains("dcs"))
                 .Where(obj => StepUpAttachmentParents(obj).Any(parent => Equals(parent, k7) || Equals(parent, toolFrame)) == false)
                 .OfType<ITxComponent>();
         }
