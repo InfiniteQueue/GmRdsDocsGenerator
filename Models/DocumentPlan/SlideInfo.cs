@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Drawing;
 using System.Linq;
+using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GmRdsDocsGenerator.Services.DocumentGeneration;
 using Tecnomatix.Engineering;
@@ -172,22 +173,21 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
     #region Sync pose
 
-    /// <summary> Synchronize position text and the DCS UFrame orientation graphic on the DCS SafeZones (Sync Pose) slide </summary>
+    /// <summary> Synchronize position text and an orientation graphic for each of the robot's DCS UFrames on the DCS SafeZones (Sync Pose) slide </summary>
     internal class SyncPoseInfo : ObservableObject, IDocumentPlanTab
     {
-        readonly ITxLocatableObject frame;
+        readonly ITxRobot robot;
 
-        /// <param name="frame"> The UFrame whose axes are drawn </param>
-        public SyncPoseInfo(SlidePlan slide, ITxLocatableObject frame, int uframeNumber, string frameDescription)
+        /// <param name="robot"> The robot whose DCS UFrames are read </param>
+        public SyncPoseInfo(SlidePlan slide, ITxRobot robot)
         {
             Slide = slide;
-            this.frame = frame;
-            _uframeNumber = uframeNumber;
-            FrameDescription = frameDescription;
+            this.robot = robot;
+            _uframes = DcsUframeInfo.ReadFrom(robot);
         }
 
         public SlidePlan Slide { get; }
-        public string Name => "Sync position and UFrame";
+        public string Name => "Sync position and UFrames";
         public string TabHeader => $"{Slide.TabName}: {Name}";
 
         public string[] SynchronizePositionOptions => new[] { "Standard", "2 Pose (+90)", "2 Pose (-90)" };
@@ -195,14 +195,93 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         private string _synchronizePosition = "Standard";
         public string SynchronizePosition { get => _synchronizePosition; set => SetProperty(ref _synchronizePosition, value); }
 
-        private bool _showUFrame = true;
-        public bool ShowUFrame { get => _showUFrame; set => SetProperty(ref _showUFrame, value); }
+        private List<DcsUframeInfo> _uframes;
+        /// <summary> Every DCS UFrame of the robot, by number, starting with UFrame 0 </summary>
+        public List<DcsUframeInfo> Uframes { get => _uframes; private set => SetProperty(ref _uframes, value); }
 
-        private int _uframeNumber;
-        public int UFrameNumber { get => _uframeNumber; set => SetProperty(ref _uframeNumber, value); }
+        public IEnumerable<DcsUframeInfo> IncludedUframes => Uframes.Where(x => x.Include);
 
-        /// <summary> Which frame the axes were taken from </summary>
+        /// <summary> Keeps the synchronize position, and whether each UFrame still on the robot is shown and its axes </summary>
+        public void KeepStateFrom(IDocumentPlanTab previous)
+        {
+            if (!(previous is SyncPoseInfo syncPose)) return;
+            SynchronizePosition = syncPose.SynchronizePosition;
+            KeepUframeStateFrom(syncPose.Uframes);
+        }
+
+        /// <summary>
+        /// Reads the robot's DCS UFrames again, e.g. after they've been edited in RobotDcsCpcWrite. UFrames still on the robot keep whether they're shown
+        /// and their axes, while new ones have no axes until the screenshot is retaken
+        /// </summary>
+        public void RereadUframes()
+        {
+            var previous = Uframes;
+            Uframes = DcsUframeInfo.ReadFrom(robot);
+            KeepUframeStateFrom(previous);
+        }
+
+        void KeepUframeStateFrom(IEnumerable<DcsUframeInfo> previous)
+        {
+            foreach (var uframe in Uframes)
+            {
+                if (previous.FirstOrDefault(x => x.Number == uframe.Number && Equals(x.Frame, uframe.Frame)) is DcsUframeInfo kept) uframe.KeepStateFrom(kept);
+            }
+        }
+
+        /// <summary> Projects each UFrame's axes onto the screenshot just taken </summary>
+        public void UpdateAxes(ViewerCapture capture)
+        {
+            foreach (var uframe in Uframes) uframe.UpdateAxes(capture);
+        }
+    }
+
+    /// <summary> One of the robot's DCS UFrames, whose orientation on the Sync Pose screenshot is drawn as X and Y arrows </summary>
+    internal class DcsUframeInfo : ObservableObject
+    {
+        /// <param name="frame"> The frame whose axes are drawn </param>
+        public DcsUframeInfo(ITxLocatableObject frame, int number, string frameDescription)
+        {
+            Frame = frame;
+            Number = number;
+            FrameDescription = frameDescription;
+        }
+
+        /// <summary>
+        /// Every DCS UFrame of the robot, read as RobotDcsCpcWrite reads them. UFrame 0 is the robot's world frame: its system frame named "wf",
+        /// or failing that the only one whose name ends in "wf", otherwise its base. The others are its "dcs_uf#" system frames, numbered by their names
+        /// </summary>
+        public static List<DcsUframeInfo> ReadFrom(ITxRobot robot)
+        {
+            var frames = (robot as TxRobot)?.GetAllSystemFrames().OfType<TxFrame>().ToList() ?? new List<TxFrame>();
+
+            var endingInWf = frames.Where(x => x.Name?.EndsWith("wf", StringComparison.OrdinalIgnoreCase) == true).ToList();
+            var worldFrame = frames.FirstOrDefault(x => string.Equals(x.Name, "wf", StringComparison.OrdinalIgnoreCase))
+                ?? (endingInWf.Count == 1 ? endingInWf[0] : null);
+            var uframes = new List<DcsUframeInfo>
+            {
+                worldFrame != null
+                    ? new DcsUframeInfo(worldFrame, 0, $"World frame, robot system frame \"{worldFrame.Name}\"")
+                    : new DcsUframeInfo(robot as ITxLocatableObject, 0, "Robot base, as the robot has no single world frame (a system frame named \"wf\")"),
+            };
+
+            uframes.AddRange(frames
+                .Select(frame => (frame, match: Regex.Match(frame.Name ?? string.Empty, @"^dcs_uf(\d+)$", RegexOptions.IgnoreCase)))
+                .Where(x => x.match.Success && int.TryParse(x.match.Groups[1].Value, out var number) && number > 0)
+                .Select(x => (x.frame, number: int.Parse(x.match.Groups[1].Value)))
+                .GroupBy(x => x.number) //A number used twice is shown once
+                .OrderBy(x => x.Key)
+                .Select(x => new DcsUframeInfo(x.First().frame, x.Key, $"Robot system frame \"{x.First().frame.Name}\"")));
+            return uframes;
+        }
+
+        public ITxLocatableObject Frame { get; }
+        /// <summary> The DCS UFrame number, 0 for the robot's world frame </summary>
+        public int Number { get; }
+        /// <summary> Which frame the axes are taken from </summary>
         public string FrameDescription { get; }
+
+        private bool _include = true;
+        public bool Include { get => _include; set => SetProperty(ref _include, value); }
 
         private double? _xAxisAngle;
         /// <summary> Direction of the frame's X axis on the screenshot, in degrees clockwise from pointing right </summary>
@@ -215,22 +294,19 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             ? $"X axis {XAxisAngle:0}°, Y axis {YAxisAngle:0}° (clockwise from pointing right)"
             : "Calculated when the screenshot is taken";
 
-        public void KeepStateFrom(IDocumentPlanTab previous)
+        public void KeepStateFrom(DcsUframeInfo previous)
         {
-            if (!(previous is SyncPoseInfo syncPose) || !Equals(syncPose.frame, frame)) return;
-            SynchronizePosition = syncPose.SynchronizePosition;
-            ShowUFrame = syncPose.ShowUFrame;
-            UFrameNumber = syncPose.UFrameNumber;
-            XAxisAngle = syncPose.XAxisAngle;
-            YAxisAngle = syncPose.YAxisAngle;
+            Include = previous.Include;
+            XAxisAngle = previous.XAxisAngle;
+            YAxisAngle = previous.YAxisAngle;
         }
 
         /// <summary> Projects the frame's axes onto the screenshot just taken </summary>
         public void UpdateAxes(ViewerCapture capture)
         {
-            if (frame == null) return;
+            if (Frame == null) return;
 
-            var location = frame.AbsoluteLocation;
+            var location = Frame.AbsoluteLocation;
             var origin = location.Translation;
             const double axisLength = 500;
             XAxisAngle = ScreenAngle(capture, origin, origin + location.RotateAndScale(new TxVector(axisLength, 0, 0)));

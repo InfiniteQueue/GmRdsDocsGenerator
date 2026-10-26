@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -105,7 +104,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
                 new DcsUserModelViewsSlide(job.ViewStates),
                 new DcsUserModelValuesSlide(job.ViewStates),
                 new SafeZonesSlide(job.ViewStates, zoneLabels),
-                SyncPoseSlideFor(job.ViewStates, robot),
+                new SafeZonesSyncPoseSlide(job.ViewStates, robot),
             };
             for (int view = 1; view <= 3; view++)
             {
@@ -155,15 +154,6 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         }
 
         static string ZoneTitle(ITxObject zone) => ZoneNumber(zone) is int number ? $"Zone {number}" : zone.Name;
-
-        /// <summary> The DCS UFrame is UFrame 1 when the robot has it as a system frame (e.g. "uf1"), otherwise UFrame 0, the robot's base </summary>
-        static SafeZonesSyncPoseSlide SyncPoseSlideFor(ViewStateManager viewStates, ITxRobot robot)
-        {
-            var uframe1 = (robot as TxRobot)?.GetAllSystemFrames().OfType<TxFrame>()
-                .FirstOrDefault(x => Regex.IsMatch(x.Name, @"^u(ser)?_?f(rame)?_?0*1$", RegexOptions.IgnoreCase));
-            if (uframe1 != null) return new SafeZonesSyncPoseSlide(viewStates, uframe1, 1, $"Robot system frame \"{uframe1.Name}\"");
-            return new SafeZonesSyncPoseSlide(viewStates, robot as ITxLocatableObject, 0, "Robot base, as the robot has no UFrame 1 system frame");
-        }
 
         /// <summary> The part's library file name (e.g. "MAB59569S"), falling back to its name in the study </summary>
         static string PartName(ITxObject part)

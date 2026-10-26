@@ -200,6 +200,22 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
             RunScreenshotAction(sender, x => { Plan.SetUpViewWithSetupCamera(x); Plan.Capture(x); }, "screenshot replaced");
         }
 
+        private void RereadUframes_Click(object sender, RoutedEventArgs e)
+        {
+            if (!((sender as FrameworkElement)?.DataContext is SyncPoseInfo syncPose)) return;
+            try
+            {
+                syncPose.RereadUframes();
+                var missingAxes = syncPose.Uframes.Count(x => x.XAxisAngle == null && x.YAxisAngle == null);
+                txtStatus.Text = $"{syncPose.TabHeader}: found DCS UFrames {string.Join(", ", syncPose.Uframes.Select(x => x.Number))}"
+                    + (missingAxes > 0 && syncPose.Slide.Screenshots.Any(x => x.Png != null) ? ", retake the screenshot to work out the axes of the new ones" : string.Empty);
+            }
+            catch (Exception ex)
+            {
+                txtStatus.Text = $"{syncPose.TabHeader}: couldn't read the DCS UFrames: {ex.Message}";
+            }
+        }
+
         private void Export_Click(object sender, RoutedEventArgs e)
         {
             if (Plan == null) return;

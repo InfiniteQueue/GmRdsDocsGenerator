@@ -93,17 +93,20 @@
                     <Label Content="Synchronize position:"/>
                     <ComboBox Grid.Column="1" IsEditable="True" ItemsSource="{Binding SynchronizePositionOptions}" Text="{Binding SynchronizePosition, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center"/>
                 </Grid>
-                <CheckBox Content="Show the DCS UFrame orientation" IsChecked="{Binding ShowUFrame}" Margin="6,4"/>
-                <Grid Margin="2">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" SharedSizeGroup="Header"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Label Content="UFrame number:"/>
-                    <TextBox Grid.Column="1" Text="{Binding UFrameNumber}" VerticalAlignment="Center" Width="60" HorizontalAlignment="Left"/>
-                </Grid>
-                <TextBlock Margin="6,2" TextWrapping="Wrap" Text="{Binding FrameDescription, StringFormat=Axes taken from: {0}}"/>
-                <TextBlock Margin="6,2" TextWrapping="Wrap" Text="{Binding AxesText}"/>
+                <TextBlock Margin="6,6,6,2" TextWrapping="Wrap" Text="The orientation of each of the robot's DCS UFrames is drawn down the left of the slide, UFrame 0 at the bottom. Untick a UFrame to leave it out."/>
+                <Button Content="Reread DCS UFrames from the robot" Click="RereadUframes_Click" HorizontalAlignment="Left" Margin="6,2"
+                        ToolTip="Lists the robot's DCS UFrames again, e.g. after editing them. UFrames still on the robot keep their tick and axes; retake the screenshot to work out the axes of new ones"/>
+                <ItemsControl ItemsSource="{Binding Uframes}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="6,4">
+                                <CheckBox Content="{Binding Number}" ContentStringFormat="Show DCS UFrame {0}" IsChecked="{Binding Include}" FontWeight="Bold"/>
+                                <TextBlock Margin="20,2,0,0" TextWrapping="Wrap" Text="{Binding FrameDescription, StringFormat=Axes taken from: {0}}"/>
+                                <TextBlock Margin="20,2,0,0" TextWrapping="Wrap" Text="{Binding AxesText}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </StackPanel>
         </DataTemplate>
 

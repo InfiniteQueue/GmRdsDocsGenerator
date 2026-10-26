@@ -238,21 +238,21 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         }
     }
 
-    /// <summary> Top view of the CPC zones at the home (synchronized) pose, with the synchronize position and the DCS UFrame orientation </summary>
+    /// <summary> Top view of the CPC zones at the home (synchronized) pose, with the synchronize position and the orientation of each DCS UFrame </summary>
     internal class SafeZonesSyncPoseSlide : SlidePlan
     {
-        //Leaves the bottom left corner for the UFrame graphic
+        //Leaves a column on the left for the UFrame graphics, stacked up from the bottom
         static readonly RectangleF ScreenshotRegion = Region(1.15f, 1.12f, 9.90f, 7.45f);
-        static readonly RectangleF UFrameRegion = Region(0.05f, 5.20f, 1.12f, 7.45f);
+        static readonly RectangleF UFrameColumn = Region(0.05f, 1.12f, 1.12f, 7.45f);
 
-        /// <param name="uframe"> Frame whose axes are drawn in the UFrame graphic </param>
-        public SafeZonesSyncPoseSlide(ViewStateManager viewStates, ITxLocatableObject uframe, int uframeNumber, string uframeDescription)
+        /// <param name="robot"> The robot whose DCS UFrames are each drawn as a graphic of their axes </param>
+        public SafeZonesSyncPoseSlide(ViewStateManager viewStates, ITxRobot robot)
             : base("DCS SafeZones (Sync Pose)", "DCS SafeZones (Sync Pose)")
         {
             var setup = NewSetup<ViewSetupCPCPlan>(viewStates);
             setup.SyncPose = true;
             Screenshot = AddScreenshot("CPC Plan (Sync Pose)", setup);
-            SyncPose = new SyncPoseInfo(this, uframe, uframeNumber, uframeDescription);
+            SyncPose = new SyncPoseInfo(this, robot);
             Screenshot.Captured += SyncPose.UpdateAxes;
         }
 
@@ -266,7 +266,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             AddTitle(slide, Title);
             AddSynchronizePosition(slide, SyncPose.SynchronizePosition);
             PlaceScreenshot(slide, Screenshot, ScreenshotRegion);
-            if (SyncPose.ShowUFrame) AddUFrameOrientation(slide, UFrameRegion, SyncPose.XAxisAngle, SyncPose.YAxisAngle, SyncPose.UFrameNumber);
+            foreach (var (uframe, area) in UFrameAreas()) AddUFrameOrientation(slide, area, uframe.XAxisAngle, uframe.YAxisAngle, uframe.Number);
         }
 
         public override IEnumerable<SlidePreviewElement> PreviewElements()
@@ -274,10 +274,17 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             yield return PreviewTitle(Title);
             yield return PreviewSynchronizePosition(SyncPose);
             yield return PreviewScreenshot(Screenshot, ScreenshotRegion);
-            if (SyncPose.ShowUFrame)
+            foreach (var (uframe, area) in UFrameAreas())
             {
-                foreach (var element in PreviewUFrameOrientation(UFrameRegion, SyncPose)) yield return element;
+                foreach (var element in PreviewUFrameOrientation(area, uframe, SyncPose)) yield return element;
             }
+        }
+
+        /// <summary> Each included UFrame with where its graphic goes, the lowest numbered at the bottom </summary>
+        IEnumerable<(DcsUframeInfo Uframe, RectangleF Area)> UFrameAreas()
+        {
+            var uframes = SyncPose.IncludedUframes.ToList();
+            return uframes.Zip(UFrameSlots(UFrameColumn, uframes.Count), (uframe, area) => (uframe, area));
         }
     }
 

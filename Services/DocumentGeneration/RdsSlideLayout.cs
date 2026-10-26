@@ -246,6 +246,19 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
 
         public static string UFrameCaption(int uframeNumber) => $"DCS Uframe Orientation UF={uframeNumber}";
 
+        /// <summary> Height of each UFrame graphic's area when there's room, as in the example documents </summary>
+        const float UFrameSlotHeight = 1.45f;
+
+        /// <summary>
+        /// Areas for UFrame graphics stacked up the column from its bottom, the first at the bottom as in the example documents.
+        /// They're made shorter when there are too many to fit, which shortens the arrows
+        /// </summary>
+        public static List<RectangleF> UFrameSlots(RectangleF column, int count)
+        {
+            var height = count == 0 ? 0 : Math.Min(UFrameSlotHeight, column.Height / count);
+            return Enumerable.Range(0, count).Select(i => new RectangleF(column.Left, column.Bottom - (i + 1) * height, column.Width, height)).ToList();
+        }
+
         internal class UFrameGraphic
         {
             public RectangleF Caption;
@@ -354,15 +367,16 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             return new TextPreview(SynchronizePositionBounds, syncPose, $"Synchronize Position: {syncPose.SynchronizePosition}", Enumerable.Empty<string>(), boxed: false);
         }
 
-        public static IEnumerable<SlidePreviewElement> PreviewUFrameOrientation(RectangleF area, SyncPoseInfo syncPose)
+        /// <param name="syncPose"> The tab opened by clicking the graphic </param>
+        public static IEnumerable<SlidePreviewElement> PreviewUFrameOrientation(RectangleF area, DcsUframeInfo uframe, SyncPoseInfo syncPose)
         {
-            var graphic = LayOutUFrameOrientation(area, syncPose.XAxisAngle, syncPose.YAxisAngle);
+            var graphic = LayOutUFrameOrientation(area, uframe.XAxisAngle, uframe.YAxisAngle);
             foreach (var axis in graphic.Axes)
             {
                 yield return new ArrowPreview(axis.Origin, axis.Tip);
                 yield return new TextPreview(axis.Label, syncPose, axis.Name, Enumerable.Empty<string>(), boxed: false);
             }
-            yield return new TextPreview(graphic.Caption, syncPose, UFrameCaption(syncPose.UFrameNumber), Enumerable.Empty<string>(), boxed: false);
+            yield return new TextPreview(graphic.Caption, syncPose, UFrameCaption(uframe.Number), Enumerable.Empty<string>(), boxed: false);
         }
 
         #endregion
