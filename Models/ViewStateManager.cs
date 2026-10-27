@@ -70,10 +70,14 @@ namespace GmRdsDocsGenerator.Models
             Categories.AssignItem((ITxDisplayableObject)mainObjects.Robot, ObjCategories.MainTxRobot);
             Categories.AssignItems(objectLists.AllTxRobots.Where(x => x != mainObjects.Robot).OfType<ITxDisplayableObject>(), ObjCategories.OtherTxRobots);
             Categories.AssignItems(objectLists.AllRobotContainers.OfType<ITxDisplayableObject>().Where(x => x != mainRobotContainer), ObjCategories.OtherRobotsContainers);
-            Categories.AssignItems(objectLists.AllEOAT.OfType<ITxDisplayableObject>(), ObjCategories.EOAT);
+            //The main robot's are assigned after everyone's, moving them from the other robots' categories
+            Categories.AssignItems(objectLists.AllEOAT.OfType<ITxDisplayableObject>(), ObjCategories.OtherEOAT);
+            Categories.AssignItems(mainObjects.EOAT.OfType<ITxDisplayableObject>(), ObjCategories.MainEOAT);
             //Risers sit inside robot containers, so they're assigned after them to override the container colour
-            Categories.AssignItems(objectLists.AllRisers.OfType<ITxDisplayableObject>(), ObjCategories.Risers);
-            if (mainObjects.Riser is ITxDisplayableObject mainRiser) Categories.AssignItem(mainRiser, ObjCategories.Risers);
+            Categories.AssignItems(objectLists.AllRisers.OfType<ITxDisplayableObject>(), ObjCategories.OtherRisers);
+            if (mainObjects.Riser is ITxDisplayableObject mainRiser) Categories.AssignItem(mainRiser, ObjCategories.MainRisers);
+            Categories.AssignItems(objectLists.InbuiltRobotDCS.OfType<ITxDisplayableObject>(), ObjCategories.OtherInternalDcs);
+            Categories.AssignItems(mainObjects.InternalDcs.OfType<ITxDisplayableObject>(), ObjCategories.MainInternalDcs);
             //The tool changer also sits inside the robot container, so it's assigned after it
             if (mainObjects.ToolChanger is ITxDisplayableObject mainToolChanger) Categories.AssignItem(mainToolChanger, ObjCategories.MainRobotToolChanger);
             Categories.AssignItems(mainObjects.EoatToolChangers.OfType<ITxDisplayableObject>(), ObjCategories.MainEOATToolChangers);

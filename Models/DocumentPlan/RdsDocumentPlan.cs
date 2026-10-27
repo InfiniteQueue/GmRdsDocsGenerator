@@ -58,11 +58,11 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             if (job.MainData.RevisionDate == default(DateTime)) job.MainData.RevisionDate = DateTime.Today;
             if (job.MainData.RevisionNumber < 1) job.MainData.RevisionNumber = 1; //Releases start at 001
 
-            //The EOAT views index into GetEOAT, so keep those indices but skip anything not categorised as EOAT, e.g. the robot side of the toolchanger
+            //The EOAT views index into GetEOAT, so keep those indices but skip anything not categorised as the main robot's EOAT, e.g. the robot side of the toolchanger
             var allEoat = SimObjectRetrieval.GetEOAT(container).ToList();
-            var eoatIndices = Enumerable.Range(0, allEoat.Count).Where(i => categories[ObjCategories.EOAT].Contains(allEoat[i])).ToList();
+            var eoatIndices = Enumerable.Range(0, allEoat.Count).Where(i => categories[ObjCategories.MainEOAT].Contains(allEoat[i])).ToList();
             var toolChanger = categories[ObjCategories.MainRobotToolChanger].FirstOrDefault();
-            var riser = categories[ObjCategories.Risers].FirstOrDefault(x => SimObjectRetrieval.StepUpParents(x).Any(parent => parent == container));
+            var riser = categories[ObjCategories.MainRisers].FirstOrDefault(x => SimObjectRetrieval.StepUpParents(x).Any(parent => parent == container));
 
             List<CommentLine> Comments(int? eoatIndex)
             {

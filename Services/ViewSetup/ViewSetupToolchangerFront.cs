@@ -56,17 +56,17 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             var disp = (ITxDisplayableObject)robotContainer;
             DisplayCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot);
-            RecolorCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.Risers);
+            RecolorCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.MainRisers);
             //Also reverts the toolchanger inside it, which is shown in its own colours
             disp.RestoreColor();
-            foreach (var eoat in viewStateRegistry.Categories[ObjCategories.EOAT]) ((ITxDisplayableObject)eoat).Blank();
+            foreach (var eoat in viewStateRegistry.Categories[ObjCategories.MainEOAT]) ((ITxDisplayableObject)eoat).Blank();
 
             BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
             BlankAll(viewStateRegistry.Categories[ObjCategories.MainEOATToolChangers]);
             HideCables();
 
 
-            RecolorCategory(ObjCategories.Risers);
+            RecolorCategory(ObjCategories.MainRisers);
 
             FeatureLineShadedView();
 

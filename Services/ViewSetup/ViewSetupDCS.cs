@@ -36,7 +36,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             DisplayCategories(ObjCategories.MainDcs, ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.MainProduct);
             RecolorCategories(ObjCategories.MainDcs, ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger,
-                ObjCategories.MainProduct, ObjCategories.Risers, ObjCategories.EOAT, ObjCategories.MainEOATToolChangers);
+                ObjCategories.MainProduct, ObjCategories.MainRisers, ObjCategories.MainEOAT, ObjCategories.MainEOATToolChangers);
 
             var robotContainer = viewStateRegistry.Categories[ObjCategories.MainRobotContainers].FirstOrDefault();
 
@@ -48,18 +48,18 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 item.Transparency = 0.24705882370471954;
             }
 
-            HideOversizedEoatParts();
+            HideUnwantedParts();
             ZoomToFitWithMargin(graphicViewer);
 
             //RestoreColor on the robot container above also reverts its riser and tool changer, so reapply their category colours
             //Only the main robot's riser is displayed, as part of its container; other robots' risers stay hidden
-            foreach (var eoat in viewStateRegistry.Categories[ObjCategories.EOAT].OfType<ITxDisplayableObject>())
+            foreach (var eoat in viewStateRegistry.Categories[ObjCategories.MainEOAT].OfType<ITxDisplayableObject>())
             {
-                eoat.Color = Models.CategoryRegistry.CategoryColors[ObjCategories.EOAT];
+                eoat.Color = Models.CategoryRegistry.CategoryColors[ObjCategories.MainEOAT];
             }
-            foreach (var riser in viewStateRegistry.Categories[ObjCategories.Risers].OfType<ITxDisplayableObject>())
+            foreach (var riser in viewStateRegistry.Categories[ObjCategories.MainRisers].OfType<ITxDisplayableObject>())
             {
-                riser.Color = Models.CategoryRegistry.CategoryColors[ObjCategories.Risers];
+                riser.Color = Models.CategoryRegistry.CategoryColors[ObjCategories.MainRisers];
             }
             foreach (var toolChanger in viewStateRegistry.Categories[ObjCategories.MainRobotToolChanger].OfType<ITxDisplayableObject>())
             {
@@ -74,7 +74,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 Debug.WriteLine(item.Name);
             }
 
-            foreach (var item in viewStateRegistry.Categories[ObjCategories.EOAT])
+            foreach (var item in viewStateRegistry.Categories[ObjCategories.MainEOAT])
             {
                 if (allRobotEOAT.Contains(item)) ((ITxDisplayableObject)item).Display();
             }

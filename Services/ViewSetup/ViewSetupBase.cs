@@ -51,6 +51,17 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         {
             PerformSetup();
             //Displaying a container displays everything inside it again, so this is repeated once the view's objects are all displayed
+            HideUnwantedParts();
+        }
+
+        /// <summary>
+        /// Hides what no view shows even though it's inside displayed objects: the robots' internal DCS and oversized EOAT parts.
+        /// Call after displaying the robots and EOAT and before zooming to fit, so they aren't framed
+        /// </summary>
+        protected void HideUnwantedParts()
+        {
+            BlankAll(viewStateRegistry.Categories[CategoryRegistry.ObjCategories.MainInternalDcs]);
+            BlankAll(viewStateRegistry.Categories[CategoryRegistry.ObjCategories.OtherInternalDcs]);
             HideOversizedEoatParts();
         }
 
@@ -62,9 +73,10 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         /// far from the tool would make it tiny once zoomed to fit. Measures only what's displayed, as CalculateBoundingBox can be far larger than the part,
         /// e.g. hundreds of metres for a small annotation group
         /// </summary>
-        protected void HideOversizedEoatParts()
+        void HideOversizedEoatParts()
         {
-            var displayedEoat = viewStateRegistry.Categories[CategoryRegistry.ObjCategories.EOAT].OfType<ITxDisplayableObject>()
+            var displayedEoat = viewStateRegistry.Categories[CategoryRegistry.ObjCategories.MainEOAT]
+                .Concat(viewStateRegistry.Categories[CategoryRegistry.ObjCategories.OtherEOAT]).OfType<ITxDisplayableObject>()
                 .Where(x => x.Visibility == TxDisplayableObjectVisibility.All || x.Visibility == TxDisplayableObjectVisibility.Partial);
             foreach (var eoat in displayedEoat)
             {
@@ -124,13 +136,13 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         }
 
         /// <summary>
-        /// The EOAT to hide when only the one at eoatIndex in allEoat should be shown. Only objects categorised as EOAT are hidden,
-        /// as GetEOAT can also return e.g. the robot side of a toolchanger
+        /// The main robot's EOAT to hide when only the one at eoatIndex in allEoat should be shown. Only objects categorised as the main robot's EOAT
+        /// are hidden, as GetEOAT can also return e.g. the robot side of a toolchanger
         /// </summary>
         protected IEnumerable<ITxObject> OtherEoat(IList<ITxDevice> allEoat, int? eoatIndex)
         {
             if (!(eoatIndex is int index)) return Enumerable.Empty<ITxObject>();
-            var categorisedEoat = viewStateRegistry.Categories[CategoryRegistry.ObjCategories.EOAT].ToList();
+            var categorisedEoat = viewStateRegistry.Categories[CategoryRegistry.ObjCategories.MainEOAT].ToList();
             return allEoat.Where((x, i) => i != index && categorisedEoat.Contains(x)).ToList();
         }
 

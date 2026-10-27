@@ -32,7 +32,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
 
             BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
-            HideOversizedEoatParts();
+            HideUnwantedParts();
             ZoomToFitWithMargin(viewer);
 
             var disp = (ITxDisplayableObject)robotEquipment;
@@ -41,14 +41,14 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             BlankAll(otherEoat);
 
             RecolorCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger,
-                ObjCategories.Risers, ObjCategories.EOAT, ObjCategories.MainEOATToolChangers);
+                ObjCategories.MainRisers, ObjCategories.MainEOAT, ObjCategories.MainEOATToolChangers);
             disp.RestoreColor();
 
             BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
             HideCables();
 
-            RecolorCategory(ObjCategories.Risers);
-            RecolorCategory(ObjCategories.EOAT);
+            RecolorCategory(ObjCategories.MainRisers);
+            RecolorCategory(ObjCategories.MainEOAT);
 
             FeatureLineShadedView();
         }

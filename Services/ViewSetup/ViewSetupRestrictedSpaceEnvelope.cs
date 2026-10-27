@@ -34,11 +34,10 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 ObjCategories.MainRobotToolChanger, ObjCategories.Fencing);
 
             RecolorCategories(ObjCategories.RestrictedVolume, ObjCategories.Tooling, ObjCategories.OtherRobotsContainers, ObjCategories.OtherTxRobots,
-                ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.Risers, ObjCategories.EOAT,
+                ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.MainRisers, ObjCategories.OtherRisers, ObjCategories.MainEOAT, ObjCategories.OtherEOAT,
                 ObjCategories.MainEOATToolChangers, ObjCategories.Fencing, ObjCategories.MainProduct, ObjCategories.OtherRobotProduct);
             foreach (var item in viewStateRegistry.Categories[ObjCategories.MainRobotContainers]) ((ITxDisplayableObject)item).RestoreColor();
-            viewStateRegistry.Categories.ApplyCategoryColor(ObjCategories.EOAT);
-            viewStateRegistry.Categories.ApplyCategoryColor(ObjCategories.Risers);
+            RecolorCategories(ObjCategories.MainEOAT, ObjCategories.OtherEOAT, ObjCategories.MainRisers, ObjCategories.OtherRisers);
 
             HideCables();
 

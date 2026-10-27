@@ -41,7 +41,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             //Todo: Examine why the cpc zones get converted to wireframes
             //foreach (var item in allCPC) ((ITxDisplayableObject)item).DisplayMode = TxDisplayMode.Shaded;
 
-            HideOversizedEoatParts();
+            HideUnwantedParts();
             ZoomToFitWithMargin(viewer);
 
             DisplayCategories(ObjCategories.Tooling, ObjCategories.OtherRobotsContainers, ObjCategories.Fencing);
@@ -49,7 +49,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             //foreach (var item in viewStateRegistry.Categories[ObjCategories.MainRobotContainers]) ((ITxDisplayableObject)item).RestoreColor();
             RecolorCategories(ObjCategories.CPCRestrictedZones, ObjCategories.CPCRestrictedZonesCSC, ObjCategories.CPCSharedZones, ObjCategories.CPCSharedZonesCSC,
                 ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.MainDcs, ObjCategories.Tooling,
-                ObjCategories.OtherRobotsContainers, ObjCategories.OtherTxRobots, ObjCategories.Fencing, ObjCategories.Risers, ObjCategories.EOAT,
+                ObjCategories.OtherRobotsContainers, ObjCategories.OtherTxRobots, ObjCategories.Fencing, ObjCategories.MainRisers, ObjCategories.OtherRisers, ObjCategories.MainEOAT, ObjCategories.OtherEOAT,
                 ObjCategories.MainEOATToolChangers, ObjCategories.MainProduct, ObjCategories.OtherRobotProduct);
 
 

@@ -35,20 +35,34 @@
             </ListBox.ItemTemplate>
             <ListBox.GroupStyle>
                 <GroupStyle>
-                    <GroupStyle.HeaderTemplate>
-                        <DataTemplate>
-                            <DockPanel Margin="0,4,0,0">
-                                <Button DockPanel.Dock="Right" Content="Assign selected" Tag="{Binding Name}" Click="AssignSelected_Click" Padding="6,0"
-                                        ToolTip="Assigns the objects selected in Process Simulate to this category"/>
-                                <Border Width="12" Height="12" Margin="4,0,6,0" VerticalAlignment="Center" BorderBrush="Gray" BorderThickness="1"
-                                        Background="{Binding Name.Swatch}" ToolTip="{Binding Name.ColourDescription}"/>
-                                <TextBlock VerticalAlignment="Center">
-                                    <Run Text="{Binding Name.Title, Mode=OneWay}" FontWeight="SemiBold"/>
-                                    <Run Text="{Binding ItemCount, Mode=OneWay, StringFormat='({0})'}" Foreground="Gray"/>
-                                </TextBlock>
-                            </DockPanel>
-                        </DataTemplate>
-                    </GroupStyle.HeaderTemplate>
+                    <!--Each category collapses to its header. Whether it's collapsed is kept while the list is rebuilt-->
+                    <GroupStyle.ContainerStyle>
+                        <Style TargetType="GroupItem">
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="GroupItem">
+                                        <Expander IsExpanded="True" Margin="0,4,0,0" HorizontalContentAlignment="Stretch"
+                                                  Loaded="CategoryExpander_Loaded" Expanded="CategoryExpander_Toggled" Collapsed="CategoryExpander_Toggled">
+                                            <Expander.Header>
+                                                <!--Stretches the header's presenter, which the Expander leaves left-aligned, so the button sits at the right edge-->
+                                                <DockPanel HorizontalAlignment="{Binding HorizontalAlignment, RelativeSource={RelativeSource AncestorType=ContentPresenter}, Mode=OneWayToSource}">
+                                                    <Button DockPanel.Dock="Right" Content="Assign selected" Tag="{Binding Name}" Click="AssignSelected_Click" Padding="6,0"
+                                                            ToolTip="Assigns the objects selected in Process Simulate to this category"/>
+                                                    <Border Width="12" Height="12" Margin="4,0,6,0" VerticalAlignment="Center" BorderBrush="Gray" BorderThickness="1"
+                                                            Background="{Binding Name.Swatch}" ToolTip="{Binding Name.ColourDescription}"/>
+                                                    <TextBlock VerticalAlignment="Center">
+                                                        <Run Text="{Binding Name.Title, Mode=OneWay}" FontWeight="SemiBold"/>
+                                                        <Run Text="{Binding ItemCount, Mode=OneWay, StringFormat='({0})'}" Foreground="Gray"/>
+                                                    </TextBlock>
+                                                </DockPanel>
+                                            </Expander.Header>
+                                            <ItemsPresenter/>
+                                        </Expander>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </GroupStyle.ContainerStyle>
                 </GroupStyle>
             </ListBox.GroupStyle>
         </ListBox>

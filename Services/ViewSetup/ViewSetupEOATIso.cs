@@ -39,17 +39,17 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             BlankAll(OtherEoat(allEoat, EOATIndex));
 
             RecolorCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger,
-                ObjCategories.Risers, ObjCategories.EOAT, ObjCategories.MainEOATToolChangers);
+                ObjCategories.MainRisers, ObjCategories.MainEOAT, ObjCategories.MainEOATToolChangers);
             disp.RestoreColor();
 
             BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
             HideCables();
 
-            HideOversizedEoatParts();
+            HideUnwantedParts();
             ZoomToFitWithMargin(viewer);
 
-            RecolorCategory(ObjCategories.Risers);
-            RecolorCategory(ObjCategories.EOAT);
+            RecolorCategory(ObjCategories.MainRisers);
+            RecolorCategory(ObjCategories.MainEOAT);
 
             FeatureLineShadedView();
 

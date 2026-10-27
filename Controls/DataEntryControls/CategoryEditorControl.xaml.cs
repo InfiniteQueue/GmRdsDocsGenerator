@@ -60,6 +60,23 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
             }
         }
 
+        /// <summary> Categories the user has collapsed, so they stay collapsed when the list is rebuilt </summary>
+        readonly HashSet<ObjCategories> collapsedCategories = new HashSet<ObjCategories>();
+
+        static CategoryEntry ExpanderCategory(object sender) => ((sender as FrameworkElement)?.DataContext as CollectionViewGroup)?.Name as CategoryEntry;
+
+        private void CategoryExpander_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (sender is Expander expander && ExpanderCategory(sender) is CategoryEntry category) expander.IsExpanded = !collapsedCategories.Contains(category.Category);
+        }
+
+        private void CategoryExpander_Toggled(object sender, RoutedEventArgs e)
+        {
+            if (!(sender is Expander expander) || !(ExpanderCategory(sender) is CategoryEntry category)) return;
+            if (expander.IsExpanded) collapsedCategories.Remove(category.Category);
+            else collapsedCategories.Add(category.Category);
+        }
+
         private void lstObjects_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (refreshing) return;
@@ -152,21 +169,25 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
         public Brush Swatch { get; }
         public string ColourDescription { get; }
 
-        /// <summary> Every category, in the order they're coloured </summary>
+        /// <summary> Every category, as listed: the main robot's, then the other robots', then the rest </summary>
         public static IReadOnlyList<CategoryEntry> All { get; } = new[]
         {
             new CategoryEntry(ObjCategories.MainRobotContainers, "Main Robot (Equipment)"),
             new CategoryEntry(ObjCategories.MainTxRobot, "Main Robot (TxRobot)"),
             new CategoryEntry(ObjCategories.MainDcs, "Main DCS"),
-            new CategoryEntry(ObjCategories.OtherRobotsContainers, "Robots (Equipment)"),
-            new CategoryEntry(ObjCategories.OtherTxRobots, "Robots (TxRobots)"),
-            new CategoryEntry(ObjCategories.EOAT, "EOAT"),
-            new CategoryEntry(ObjCategories.Risers, "Risers"),
+            new CategoryEntry(ObjCategories.MainInternalDcs, "Main Internal DCS (always hidden)"),
+            new CategoryEntry(ObjCategories.MainEOAT, "Main EOAT"),
+            new CategoryEntry(ObjCategories.MainRisers, "Main Riser"),
             new CategoryEntry(ObjCategories.MainRobotToolChanger, "Main Tool Changer"),
-            new CategoryEntry(ObjCategories.MainEOATToolChangers, "EOAT Tool Changers"),
-            new CategoryEntry(ObjCategories.Fencing, "Fencing"),
+            new CategoryEntry(ObjCategories.MainEOATToolChangers, "Main EOAT Tool Changers"),
             new CategoryEntry(ObjCategories.MainProduct, "Main Product"),
+            new CategoryEntry(ObjCategories.OtherRobotsContainers, "Other Robots (Equipment)"),
+            new CategoryEntry(ObjCategories.OtherTxRobots, "Other Robots (TxRobots)"),
+            new CategoryEntry(ObjCategories.OtherInternalDcs, "Other Robots' Internal DCS (always hidden)"),
+            new CategoryEntry(ObjCategories.OtherEOAT, "Other Robots' EOAT"),
+            new CategoryEntry(ObjCategories.OtherRisers, "Other Robots' Risers"),
             new CategoryEntry(ObjCategories.OtherRobotProduct, "Other Robots' Product"),
+            new CategoryEntry(ObjCategories.Fencing, "Fencing"),
             new CategoryEntry(ObjCategories.CPCSharedZones, "CPC Shared Zones"),
             new CategoryEntry(ObjCategories.CPCSharedZonesCSC, "CPC Shared Zones (CSC)"),
             new CategoryEntry(ObjCategories.CPCRestrictedZones, "CPC Restricted Zones"),

@@ -39,6 +39,10 @@ namespace GmRdsDocsGenerator.Models
             set => SetProperty(ref _dcsObjects, value);
         }
 
+        private TxObjectList _internalDcs = new TxObjectList();
+        /// <summary> DCS models attached to the robot's own links rather than its tool </summary>
+        public TxObjectList InternalDcs { get => _internalDcs; set => SetProperty(ref _internalDcs, value); }
+
         private TxObjectList<TxGroup> _cpcZones = new TxObjectList<TxGroup>();
         public TxObjectList<TxGroup> CpcZones
         {
@@ -101,6 +105,11 @@ namespace GmRdsDocsGenerator.Models
             var dcsObjects = new TxObjectList();
             foreach (var item in SimObjectRetrieval.GetDCSObjects((ITxObjectCollection)robot)) dcsObjects.Add(item);
             DcsObjects = dcsObjects;
+
+            var internalDcs = new TxObjectList();
+            //Each is reached once per link it's attached through
+            foreach (var item in SimObjectRetrieval.GetInbuiltRobotDcs(robot).Distinct()) internalDcs.Add(item);
+            InternalDcs = internalDcs;
 
             var panels = new TxObjectList();
             foreach (var panel in SimObjectRetrieval.GetPanels((ITxObjectCollection)robot)) panels.Add(panel);
