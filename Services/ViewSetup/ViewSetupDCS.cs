@@ -66,17 +66,17 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 toolChanger.Color = Models.CategoryRegistry.CategoryColors[ObjCategories.MainRobotToolChanger];
             }
 
-            var allRobotEOAT = Services.SimObjectRetrieval.GetRobotAttachments((ITxObjectCollection)robot);
+            var allRobotAttachments = Services.SimObjectRetrieval.GetRobotAttachments((ITxObjectCollection)robot);
 
             Debug.WriteLine("Attached robot EOAT found:");
-            foreach(var item in allRobotEOAT)
+            foreach(var item in allRobotAttachments)
             {
                 Debug.WriteLine(item.Name);
             }
 
             foreach (var item in viewStateRegistry.Categories[ObjCategories.MainEOAT])
             {
-                if (allRobotEOAT.Contains(item)) ((ITxDisplayableObject)item).Display();
+                if (allRobotAttachments.Contains(item)) ((ITxDisplayableObject)item).Display();
             }
 
             SetupDCSDisplay();
