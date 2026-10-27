@@ -37,10 +37,10 @@ namespace GmRdsDocsGenerator.Services
         /// </summary>
         public static ITxComponent[] GetPanels(ITxObjectCollection sourceRobot)
         {
-            var directAttachments = GetRobotAttachments(sourceRobot).ToList();
-            var allAttachments = directAttachments.Concat(directAttachments.OfType<ITxLocatableObject>().SelectMany(x => GetAllAttachmentDescendants(x)));
+            var ItxComponents = GetRobotAttachments(sourceRobot).ToList();
+            //var allAttachments = directAttachments.Concat(directAttachments.OfType<ITxLocatableObject>().SelectMany(x => GetAllAttachmentDescendants(x)));
 
-            IEnumerable<ITxComponent> ItxComponents = allAttachments.OfType<ITxComponent>();
+            //IEnumerable<ITxComponent> ItxComponents = allAttachments.OfType<ITxComponent>();
 
             var filteredItems = ItxComponents.Where(x => !(x is ITxDevice) && StepUpParents(x).Any(y => y.Name.ToLower() == "product"));
 
@@ -62,7 +62,8 @@ namespace GmRdsDocsGenerator.Services
 
         public static IEnumerable<ITxObject> GetDCSObjects(ITxObjectCollection sourceRobot)
         {
-            return GetRobotAttachments(sourceRobot).Where(x => StepUpParents(x).Any(y => y.Name.ToLower() == "dcs"));
+            var topLevelComponents = GetRobotAttachments(sourceRobot);
+            return topLevelComponents.Where(x => StepUpParents(x).Any(y => y.Name.ToLower() == "dcs"));
         }
 
         /// <summary> Returns attachments, and attachments of those objects or any of their children recursively </summary>
@@ -103,14 +104,16 @@ namespace GmRdsDocsGenerator.Services
             }
         }
 
-        public static IEnumerable<ITxObject> GetRobotAttachments(ITxObjectCollection sourceRobot)
+        public static IEnumerable<ITxComponent> GetRobotAttachments(ITxObjectCollection sourceRobot)
         {
+
             var kinematicLink = sourceRobot.GetAllDescendants(new TxTypeFilter(typeof(TxKinematicLink))).FirstOrDefault(x => x.Name.ToLower() == "k7") as TxKinematicLink;
             var toolFrame = sourceRobot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))).FirstOrDefault(x => x.Name.ToLower() == "toolframe") as TxFrame;
 
-            var allAttachments = toolFrame.GetDirectAttachmentDescendants(new TxNoTypeFilter()).Concat(kinematicLink.GetDirectAttachmentDescendants(new TxNoTypeFilter()));
+            var allAttachments = GetAllAttachmentDescendants(toolFrame).Concat(GetAllAttachmentDescendants(kinematicLink)).Distinct();
+            var topLevelComponents = allAttachments.OfType<ITxComponent>().Where(x => IsTopLevel(x));
 
-            return allAttachments;
+            return topLevelComponents;
         }
         public static IEnumerable<ITxComponent> GetInbuiltRobotDcs(ITxRobot x)
         {
@@ -255,6 +258,11 @@ namespace GmRdsDocsGenerator.Services
             }
 
             return null;
+        }
+
+        private static bool IsTopLevel(this ITxComponent txComponent)
+        {
+            return StepUpParents(txComponent).Any(x => x is ITxComponent) == false;
         }
     }
 }
