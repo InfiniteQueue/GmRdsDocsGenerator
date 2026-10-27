@@ -1,3 +1,4 @@
+using GmRdsDocsGenerator.Statics;
 using Tecnomatix.Engineering;
 
 namespace GmRdsDocsGenerator.Services.DocumentGeneration
@@ -23,7 +24,7 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         public void Apply(TxGraphicViewer viewer)
         {
             //The distance is set after the camera, as setting the camera doesn't restore the zoom
-            viewer.CurrentCamera = camera;
+            viewer.SetCamera(camera);
             viewer.CameraDistance = distance;
             TxApplication.RefreshDisplay();
         }

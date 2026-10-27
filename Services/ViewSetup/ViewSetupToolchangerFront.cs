@@ -78,10 +78,10 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             var origin = robotOrientation.Translation;
             var forwardVector = robotOrientation.RotateAndScale(new TxVector(-1, 0,0));
             var upVector = new TxVector(0,0,1); // robot Z projected perpendicular to forward
-            viewer.CurrentCamera = new TxCamera(
+            viewer.SetCamera(new TxCamera(
                 origin,                          //Reference point
                 origin - forwardVector * 3000,   //Position
-                upVector);                       //Up vector
+                upVector));                       //Up vector
         }
 
         /// <summary>

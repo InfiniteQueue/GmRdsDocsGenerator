@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using GmRdsDocsGenerator.Statics;
 using Tecnomatix.Engineering;
 
 namespace GmRdsDocsGenerator.Services.ViewSetup
@@ -19,10 +20,10 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             var origin = robotOrientation.Translation;
             var forwardVector = robotOrientation.RotateAndScale(new TxVector(-1, -1, -1) / Math.Sqrt(3));
             var upVector = robotOrientation.RotateAndScale(new TxVector(-1, -1, 2) / Math.Sqrt(6)); // robot Z projected perpendicular to forward
-            viewer.CurrentCamera = new TxCamera(
+            viewer.SetCamera(new TxCamera(
                 origin,                          //Reference point
                 origin - forwardVector * 3000,   //Position
-                upVector);                       //Up vector
+                upVector));                       //Up vector
             BaseDcsSetup();
         }
     }

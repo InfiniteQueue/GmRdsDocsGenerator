@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using static GmRdsDocsGenerator.Statics.SnapshotStatics;
 using GmRdsDocsGenerator.Models;
+using GmRdsDocsGenerator.Statics;
 using Tecnomatix.Engineering;
 using System.Diagnostics;
 using System.Drawing;
@@ -175,7 +176,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 var alongRight = (dx * upOnScreen.Y - dy * upOnScreen.X) / determinant;
                 var alongUp = (rightOnScreen.X * dy - rightOnScreen.Y * dx) / determinant;
                 var offset = right * (alongRight * step) + up * (alongUp * step);
-                viewer.CurrentCamera = new TxCamera(camera.ReferencePoint + offset, camera.Position + offset, camera.UpVector);
+                viewer.SetCamera(new TxCamera(camera.ReferencePoint + offset, camera.Position + offset, camera.UpVector));
             }
 
             var zoom = (1 - 2 * ZoomMargin) / Math.Max(content.Width, content.Height);
@@ -202,7 +203,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             var centre = origin + right * ((rightReach - leftReach) / 2) + up * ((upReach - downReach) / 2);
             var toReference = camera.ReferencePoint - camera.Position;
-            viewer.CurrentCamera = new TxCamera(centre, centre - toReference, camera.UpVector);
+            viewer.SetCamera(new TxCamera(centre, centre - toReference, camera.UpVector));
             viewer.CameraDistance *= zoom;
             TxApplication.RefreshDisplay();
         }
