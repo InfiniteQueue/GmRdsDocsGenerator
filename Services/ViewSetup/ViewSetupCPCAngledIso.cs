@@ -77,10 +77,35 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             var origin = robotOrientation.Translation;
             var forwardVector = robotOrientation.RotateAndScale(new TxVector(-1 * xMult, -1 * yMult, -1) / Math.Sqrt(3));
             var upVector = robotOrientation.RotateAndScale(new TxVector(-1 * xMult, -1 * yMult, 2) / Math.Sqrt(6)); // robot Z projected perpendicular to forward
+            SnapToWorldIsometric(ref forwardVector, ref upVector);
             viewer.SetCamera(new TxCamera(
                 origin,                          //Reference point
                 origin - forwardVector * 3000,   //Position
                 upVector));                       //Up vector
+        }
+
+        /// <summary>
+        /// Turns the view to the nearest isometric view of the world axes: forward along one of the eight (±1, ±1, ±1) diagonals, with world Z upright on screen.
+        /// The diagonal is the one nearest in azimuth, keeping whether the view looks down or up. A robot turned 45° from the world axes looks exactly between two,
+        /// so ties go anticlockwise, and each of the four turns still gets its own view
+        /// </summary>
+        static void SnapToWorldIsometric(ref TxVector forward, ref TxVector up)
+        {
+            const double quarterTurn = Math.PI / 2, tieBias = 1e-6;
+            var azimuth = Math.Atan2(forward.Y, forward.X);
+            var quadrant = Math.Floor((azimuth - quarterTurn / 2) / quarterTurn + 0.5 + tieBias);
+            var snappedAzimuth = quarterTurn / 2 + quadrant * quarterTurn;
+            var vertical = forward.Z > 0 ? 1 : -1;
+            var snappedForward = new TxVector(Math.Cos(snappedAzimuth) * Math.Sqrt(2), Math.Sin(snappedAzimuth) * Math.Sqrt(2), vertical) / Math.Sqrt(3);
+
+            //World Z projected perpendicular to forward, flipped if the robot's own up pointed the other way, e.g. for a robot hung from the ceiling
+            var worldUp = new TxVector(0, 0, 1);
+            var snappedUp = worldUp - snappedForward * TxVector.DotProduct(worldUp, snappedForward);
+            snappedUp.Normalize();
+            if (TxVector.DotProduct(snappedUp, up) < 0) snappedUp = snappedUp * -1;
+
+            forward = snappedForward;
+            up = snappedUp;
         }
 
         protected override void Cleanup()
