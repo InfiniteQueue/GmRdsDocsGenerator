@@ -10,6 +10,61 @@
             <Setter Property="Margin" Value="2"/>
             <Setter Property="Padding" Value="8,2"/>
         </Style>
+        <!--The collection groups are the first level, the categories the second. Each collection and category collapses to its header, and whether it's collapsed is kept while the list is rebuilt-->
+        <Style x:Key="CollectionGroupStyle" TargetType="GroupItem">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GroupItem">
+                        <Expander IsExpanded="True" Margin="0,6,0,2" Loaded="GroupExpander_Loaded" Expanded="GroupExpander_Toggled" Collapsed="GroupExpander_Toggled">
+                            <Expander.Header>
+                                <TextBlock VerticalAlignment="Center" FontSize="13">
+                                    <Run Text="{Binding Name.Title, Mode=OneWay}" FontWeight="Bold"/>
+                                    <Run Text="{Binding Name.Count, Mode=OneWay, StringFormat='({0})'}" Foreground="Gray"/>
+                                </TextBlock>
+                            </Expander.Header>
+                            <ItemsPresenter Margin="12,0,0,0"/>
+                        </Expander>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <!--Categories outside the collections are listed without a collection header-->
+                <DataTrigger Binding="{Binding Name}" Value="{x:Null}">
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="GroupItem">
+                                <ItemsPresenter Margin="0,6,0,0"/>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="CategoryGroupStyle" TargetType="GroupItem">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GroupItem">
+                        <Expander IsExpanded="True" Margin="0,4,0,0" HorizontalContentAlignment="Stretch"
+                                  Loaded="GroupExpander_Loaded" Expanded="GroupExpander_Toggled" Collapsed="GroupExpander_Toggled">
+                            <Expander.Header>
+                                <!--Stretches the header's presenter, which the Expander leaves left-aligned, so the button sits at the right edge-->
+                                <DockPanel HorizontalAlignment="{Binding HorizontalAlignment, RelativeSource={RelativeSource AncestorType=ContentPresenter}, Mode=OneWayToSource}">
+                                    <Button DockPanel.Dock="Right" Content="Assign selected" Tag="{Binding Name.Entry}" Click="AssignSelected_Click" Padding="6,0"
+                                            ToolTip="Assigns the objects selected in Process Simulate to this category"/>
+                                    <Border Width="12" Height="12" Margin="4,0,6,0" VerticalAlignment="Center" BorderBrush="Gray" BorderThickness="1"
+                                            Background="{Binding Name.Entry.Swatch}" ToolTip="{Binding Name.Entry.ColourDescription}"/>
+                                    <TextBlock VerticalAlignment="Center">
+                                        <Run Text="{Binding Name.Entry.Title, Mode=OneWay}" FontWeight="SemiBold"/>
+                                        <Run Text="{Binding Name.Count, Mode=OneWay, StringFormat='({0})'}" Foreground="Gray"/>
+                                    </TextBlock>
+                                </DockPanel>
+                            </Expander.Header>
+                            <ItemsPresenter/>
+                        </Expander>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
     <DockPanel>
         <DockPanel DockPanel.Dock="Top">
@@ -23,8 +78,18 @@
         </DockPanel>
         <TextBlock DockPanel.Dock="Top" Margin="4,2" TextWrapping="Wrap" Foreground="Gray"
                    Text="Select objects in Process Simulate, or in this list, then assign them to a category. Objects get back the colour they had before they were categorised when they're unassigned."/>
-        <!--One group per category, including empty ones, so objects can be assigned to any of them-->
+        <!--Grouped by collection, then category. Every category has a hidden placeholder item, so empty ones are listed and objects can be assigned to any of them-->
         <ListBox x:Name="lstObjects" SelectionMode="Extended" SelectionChanged="lstObjects_SelectionChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsPlaceholder}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Setter Property="Focusable" Value="False"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ListBox.ItemContainerStyle>
             <ListBox.ItemTemplate>
                 <DataTemplate>
                     <TextBlock Margin="20,0,4,0">
@@ -34,36 +99,8 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
             <ListBox.GroupStyle>
-                <GroupStyle>
-                    <!--Each category collapses to its header. Whether it's collapsed is kept while the list is rebuilt-->
-                    <GroupStyle.ContainerStyle>
-                        <Style TargetType="GroupItem">
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="GroupItem">
-                                        <Expander IsExpanded="True" Margin="0,4,0,0" HorizontalContentAlignment="Stretch"
-                                                  Loaded="CategoryExpander_Loaded" Expanded="CategoryExpander_Toggled" Collapsed="CategoryExpander_Toggled">
-                                            <Expander.Header>
-                                                <!--Stretches the header's presenter, which the Expander leaves left-aligned, so the button sits at the right edge-->
-                                                <DockPanel HorizontalAlignment="{Binding HorizontalAlignment, RelativeSource={RelativeSource AncestorType=ContentPresenter}, Mode=OneWayToSource}">
-                                                    <Button DockPanel.Dock="Right" Content="Assign selected" Tag="{Binding Name}" Click="AssignSelected_Click" Padding="6,0"
-                                                            ToolTip="Assigns the objects selected in Process Simulate to this category"/>
-                                                    <Border Width="12" Height="12" Margin="4,0,6,0" VerticalAlignment="Center" BorderBrush="Gray" BorderThickness="1"
-                                                            Background="{Binding Name.Swatch}" ToolTip="{Binding Name.ColourDescription}"/>
-                                                    <TextBlock VerticalAlignment="Center">
-                                                        <Run Text="{Binding Name.Title, Mode=OneWay}" FontWeight="SemiBold"/>
-                                                        <Run Text="{Binding ItemCount, Mode=OneWay, StringFormat='({0})'}" Foreground="Gray"/>
-                                                    </TextBlock>
-                                                </DockPanel>
-                                            </Expander.Header>
-                                            <ItemsPresenter/>
-                                        </Expander>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </GroupStyle.ContainerStyle>
-                </GroupStyle>
+                <GroupStyle ContainerStyle="{StaticResource CollectionGroupStyle}"/>
+                <GroupStyle ContainerStyle="{StaticResource CategoryGroupStyle}"/>
             </ListBox.GroupStyle>
         </ListBox>
     </DockPanel>

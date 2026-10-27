@@ -26,6 +26,7 @@ namespace GmRdsDocsGenerator.Models
 
         public void AssignItem(ITxDisplayableObject obj, ObjCategories category)
         {
+            if (obj == null) return;
             var wasCategorised = IsCategorised(obj);
             if (!wasCategorised) originalColors[obj] = AssignedColor(obj);
 
@@ -64,6 +65,7 @@ namespace GmRdsDocsGenerator.Models
         /// </summary>
         static TxColor AssignedColor(ITxDisplayableObject obj)
         {
+            if (obj == null) return null;
             try
             {
                 if (obj.GetColors()?.Count > 1) return null;

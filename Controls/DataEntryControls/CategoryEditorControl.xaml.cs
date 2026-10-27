@@ -46,12 +46,21 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
                     return;
                 }
 
-                var items = CategoryEntry.All.SelectMany(category => registry[category.Category].Select(obj => new CategoryObjectItem(category, obj))).ToList();
+                var collections = CategoryEntry.All.Select(x => x.Collection).Where(x => x != null).Distinct()
+                    .ToDictionary(x => x, x => new CollectionGroup(x, CategoryEntry.All.Where(y => y.Collection == x).Sum(y => registry[y.Category].Count())));
+                var items = new List<CategoryObjectItem>();
+                foreach (var category in CategoryEntry.All)
+                {
+                    var objects = registry[category.Category].ToList();
+                    var group = new CategoryGroup(category, objects.Count);
+                    var collection = category.Collection == null ? null : collections[category.Collection];
+                    //Named groups would be shown in every collection, so a hidden placeholder keeps each empty category in its own
+                    items.Add(new CategoryObjectItem(collection, group, null));
+                    items.AddRange(objects.Select(obj => new CategoryObjectItem(collection, group, obj)));
+                }
                 var view = new ListCollectionView(items);
-                var grouping = new PropertyGroupDescription(nameof(CategoryObjectItem.Category));
-                //Named groups are shown even when they have no objects
-                foreach (var category in CategoryEntry.All) grouping.GroupNames.Add(category);
-                view.GroupDescriptions.Add(grouping);
+                view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(CategoryObjectItem.Collection)));
+                view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(CategoryObjectItem.Group)));
                 lstObjects.ItemsSource = view;
             }
             finally
@@ -60,28 +69,38 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
             }
         }
 
-        /// <summary> Categories the user has collapsed, so they stay collapsed when the list is rebuilt </summary>
-        readonly HashSet<ObjCategories> collapsedCategories = new HashSet<ObjCategories>();
+        /// <summary> Collections and categories the user has collapsed, so they stay collapsed when the list is rebuilt </summary>
+        readonly HashSet<string> collapsedGroups = new HashSet<string>();
 
-        static CategoryEntry ExpanderCategory(object sender) => ((sender as FrameworkElement)?.DataContext as CollectionViewGroup)?.Name as CategoryEntry;
-
-        private void CategoryExpander_Loaded(object sender, RoutedEventArgs e)
+        /// <summary> Identifies the expander's collection or category across rebuilds of the list, or null if it's neither </summary>
+        static string ExpanderKey(object sender)
         {
-            if (sender is Expander expander && ExpanderCategory(sender) is CategoryEntry category) expander.IsExpanded = !collapsedCategories.Contains(category.Category);
+            switch (((sender as FrameworkElement)?.DataContext as CollectionViewGroup)?.Name)
+            {
+                case CollectionGroup collection: return $"Collection {collection.Title}";
+                case CategoryGroup group: return $"Category {group.Entry.Category}";
+                default: return null;
+            }
         }
 
-        private void CategoryExpander_Toggled(object sender, RoutedEventArgs e)
+        private void GroupExpander_Loaded(object sender, RoutedEventArgs e)
         {
-            if (!(sender is Expander expander) || !(ExpanderCategory(sender) is CategoryEntry category)) return;
-            if (expander.IsExpanded) collapsedCategories.Remove(category.Category);
-            else collapsedCategories.Add(category.Category);
+            if (sender is Expander expander && ExpanderKey(sender) is string key) expander.IsExpanded = !collapsedGroups.Contains(key);
+        }
+
+        private void GroupExpander_Toggled(object sender, RoutedEventArgs e)
+        {
+            //Expanded and Collapsed bubble, so a category's toggle would otherwise also be handled by its collection's expander
+            if (e.OriginalSource != sender || !(sender is Expander expander) || !(ExpanderKey(sender) is string key)) return;
+            if (expander.IsExpanded) collapsedGroups.Remove(key);
+            else collapsedGroups.Add(key);
         }
 
         private void lstObjects_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (refreshing) return;
             var selected = new TxObjectList();
-            foreach (var item in lstObjects.SelectedItems.OfType<CategoryObjectItem>()) selected.Add(item.Object);
+            foreach (var item in lstObjects.SelectedItems.OfType<CategoryObjectItem>().Where(x => !x.IsPlaceholder)) selected.Add(item.Object);
             //Only while something is selected here, so deselecting everything in the list leaves Process Simulate's selection alone
             if (selected.Count > 0) TxApplication.ActiveSelection.SetItems(selected);
         }
@@ -144,10 +163,13 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
     /// <summary> A category as listed by CategoryEditorControl, with the colour its objects are given </summary>
     internal class CategoryEntry
     {
-        CategoryEntry(ObjCategories category, string title)
+        const string MainRobot = "Main Robot", OtherRobots = "Other Robots";
+
+        CategoryEntry(ObjCategories category, string title, string collection = null)
         {
             Category = category;
             Title = title;
+            Collection = collection;
             if (CategoryRegistry.CategoryColors[category] is TxColor color)
             {
                 //Shown solid, as the GM colours' transparency is 1 for opaque colours, so it can't be used as an alpha
@@ -165,45 +187,76 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
 
         public ObjCategories Category { get; }
         public string Title { get; }
+        /// <summary> The collection the category is listed in, e.g. the main robot's objects, or null to list it outside them </summary>
+        public string Collection { get; }
         /// <summary> Null when the category doesn't change the colour </summary>
         public Brush Swatch { get; }
         public string ColourDescription { get; }
 
-        /// <summary> Every category, as listed: the main robot's, then the other robots', then the rest </summary>
+        /// <summary> Every category, as listed: the main robot's, then the other robots', then the rest. Each collection's categories must be together </summary>
         public static IReadOnlyList<CategoryEntry> All { get; } = new[]
         {
-            new CategoryEntry(ObjCategories.MainRobotContainers, "Main Robot (Equipment)"),
-            new CategoryEntry(ObjCategories.MainTxRobot, "Main Robot (TxRobot)"),
-            new CategoryEntry(ObjCategories.MainDcs, "Main DCS"),
-            new CategoryEntry(ObjCategories.MainInternalDcs, "Main Internal DCS (always hidden)"),
-            new CategoryEntry(ObjCategories.MainEOAT, "Main EOAT"),
-            new CategoryEntry(ObjCategories.MainRisers, "Main Riser"),
-            new CategoryEntry(ObjCategories.MainRobotToolChanger, "Main Tool Changer"),
-            new CategoryEntry(ObjCategories.MainEOATToolChangers, "Main EOAT Tool Changers"),
-            new CategoryEntry(ObjCategories.MainProduct, "Main Product"),
-            new CategoryEntry(ObjCategories.OtherRobotsContainers, "Other Robots (Equipment)"),
-            new CategoryEntry(ObjCategories.OtherTxRobots, "Other Robots (TxRobots)"),
-            new CategoryEntry(ObjCategories.OtherInternalDcs, "Other Robots' Internal DCS (always hidden)"),
-            new CategoryEntry(ObjCategories.OtherEOAT, "Other Robots' EOAT"),
-            new CategoryEntry(ObjCategories.OtherRisers, "Other Robots' Risers"),
-            new CategoryEntry(ObjCategories.OtherRobotProduct, "Other Robots' Product"),
+            new CategoryEntry(ObjCategories.MainRobotContainers, "Main Robot (Equipment)", MainRobot),
+            new CategoryEntry(ObjCategories.MainTxRobot, "Main Robot (TxRobot)", MainRobot),
+            new CategoryEntry(ObjCategories.MainDcs, "Main DCS", MainRobot),
+            new CategoryEntry(ObjCategories.MainInternalDcs, "Main Internal DCS (always hidden)", MainRobot),
+            new CategoryEntry(ObjCategories.MainEOAT, "Main EOAT", MainRobot),
+            new CategoryEntry(ObjCategories.MainRisers, "Main Riser", MainRobot),
+            new CategoryEntry(ObjCategories.MainRobotToolChanger, "Main Tool Changer", MainRobot),
+            new CategoryEntry(ObjCategories.MainEOATToolChangers, "Main EOAT Tool Changers", MainRobot),
+            new CategoryEntry(ObjCategories.MainProduct, "Main Product", MainRobot),
+            new CategoryEntry(ObjCategories.CPCSharedZones, "CPC Shared Zones", MainRobot),
+            new CategoryEntry(ObjCategories.CPCSharedZonesCSC, "CPC Shared Zones (CSC)", MainRobot),
+            new CategoryEntry(ObjCategories.CPCRestrictedZones, "CPC Restricted Zones", MainRobot),
+            new CategoryEntry(ObjCategories.CPCRestrictedZonesCSC, "CPC Restricted Zones (CSC)", MainRobot),
+            new CategoryEntry(ObjCategories.RestrictedVolume, "Restricted Volume", MainRobot),
+            new CategoryEntry(ObjCategories.OtherRobotsContainers, "Other Robots (Equipment)", OtherRobots),
+            new CategoryEntry(ObjCategories.OtherTxRobots, "Other Robots (TxRobots)", OtherRobots),
+            new CategoryEntry(ObjCategories.OtherInternalDcs, "Other Robots' Internal DCS (always hidden)", OtherRobots),
+            new CategoryEntry(ObjCategories.OtherEOAT, "Other Robots' EOAT", OtherRobots),
+            new CategoryEntry(ObjCategories.OtherRisers, "Other Robots' Risers", OtherRobots),
+            new CategoryEntry(ObjCategories.OtherRobotProduct, "Other Robots' Product", OtherRobots),
             new CategoryEntry(ObjCategories.Fencing, "Fencing"),
-            new CategoryEntry(ObjCategories.CPCSharedZones, "CPC Shared Zones"),
-            new CategoryEntry(ObjCategories.CPCSharedZonesCSC, "CPC Shared Zones (CSC)"),
-            new CategoryEntry(ObjCategories.CPCRestrictedZones, "CPC Restricted Zones"),
-            new CategoryEntry(ObjCategories.CPCRestrictedZonesCSC, "CPC Restricted Zones (CSC)"),
-            new CategoryEntry(ObjCategories.RestrictedVolume, "Restricted Volume"),
             new CategoryEntry(ObjCategories.Tooling, "Tooling"),
         };
     }
 
-    /// <summary> An object listed under its category </summary>
+    /// <summary> A collection of categories as grouped in the list, e.g. the main robot's, with how many objects its categories hold </summary>
+    internal class CollectionGroup
+    {
+        public CollectionGroup(string title, int count)
+        {
+            Title = title;
+            Count = count;
+        }
+
+        public string Title { get; }
+        public int Count { get; }
+    }
+
+    /// <summary> A category as grouped in the list, with how many objects it holds, as the group's own count includes its placeholder </summary>
+    internal class CategoryGroup
+    {
+        public CategoryGroup(CategoryEntry entry, int count)
+        {
+            Entry = entry;
+            Count = count;
+        }
+
+        public CategoryEntry Entry { get; }
+        public int Count { get; }
+    }
+
+    /// <summary> An object listed under its category, or the category's hidden placeholder when the object is null </summary>
     internal class CategoryObjectItem
     {
-        public CategoryObjectItem(CategoryEntry category, ITxObject obj)
+        /// <param name="collection"> Null for categories listed outside the collections </param>
+        public CategoryObjectItem(CollectionGroup collection, CategoryGroup group, ITxObject obj)
         {
-            Category = category;
+            Collection = collection;
+            Group = group;
             Object = obj;
+            if (obj == null) return;
             try
             {
                 Name = obj.Name;
@@ -215,8 +268,10 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
             TypeName = $"[{obj.GetType().Name}]";
         }
 
-        public CategoryEntry Category { get; }
+        public CollectionGroup Collection { get; }
+        public CategoryGroup Group { get; }
         public ITxObject Object { get; }
+        public bool IsPlaceholder => Object == null;
         public string Name { get; }
         public string TypeName { get; }
     }
