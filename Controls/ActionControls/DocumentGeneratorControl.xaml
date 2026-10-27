@@ -134,7 +134,8 @@
                 <DataEntryControls:FieldEntry Title="Supplier Name:" Value="{Binding MainData.SupplierName, Mode=TwoWay}"/>
                 <DataEntryControls:FieldEntry Title="Supplier Contact Name:" Value="{Binding MainData.SupplierContact, Mode=TwoWay}"/>
                 <DataEntryControls:FieldEntry Title="Supplier Phone:" Value="{Binding MainData.SupplierPhone, Mode=TwoWay}"/>
-                <DataEntryControls:FieldEntry Title="Revision Date:" Value="{Binding MainData.RevisionDate, Mode=TwoWay, StringFormat=dd/MM/yyyy}"/>
+                <!--StringFormat only formats the shown date; typed text is parsed in the binding's culture, which is US (month first) unless set-->
+                <DataEntryControls:FieldEntry Title="Revision Date:" Value="{Binding MainData.RevisionDate, Mode=TwoWay, StringFormat=dd/MM/yyyy, ConverterCulture=en-GB}"/>
                 <DataEntryControls:FieldEntry Title="Revision Number:" Value="{Binding MainData.RevisionNumber, Mode=TwoWay}"/>
             </StackPanel>
         </DataTemplate>
