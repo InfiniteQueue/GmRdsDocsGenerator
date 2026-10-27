@@ -91,6 +91,7 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             {
                 TxGraphicViewer.ShowNavigationCube = false;
                 TxGraphicViewer.ShowNavigationFrame = false;
+                TxApplication.ActiveSelection.Clear();
                 TxApplication.RefreshDisplay();
 
                 //Rendered sizes are rounded down to a multiple of 4, so request one to keep the aspect ratio exact
