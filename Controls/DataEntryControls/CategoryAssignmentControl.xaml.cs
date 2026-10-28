@@ -98,6 +98,7 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
             {"Main EOAT", CategoryRegistry.ObjCategories.MainEOAT },
             {"Main Riser", CategoryRegistry.ObjCategories.MainRisers },
             {"Main Tool Changer", CategoryRegistry.ObjCategories.MainRobotToolChanger },
+            {"Main Toolchanger", CategoryRegistry.ObjCategories.MainToolchanger },
             {"Other Robots", CategoryRegistry.ObjCategories.OtherRobotsContainers },
             {"Other Robots' Internal DCS", CategoryRegistry.ObjCategories.OtherInternalDcs },
             {"Other Robots' EOAT", CategoryRegistry.ObjCategories.OtherEOAT },

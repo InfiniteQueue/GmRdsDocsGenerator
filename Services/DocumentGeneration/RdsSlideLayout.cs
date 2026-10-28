@@ -465,9 +465,8 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         #region Hard stops
 
         const string HardStopRed = "FF0000";
-        /// <summary> Length of each hard stop line on the slide, as in the example documents, unless it has to be shortened to keep its label on the slide </summary>
+        /// <summary> Length of each hard stop line on the slide, as in the example documents. The picture is moved rather than the lines shortened to fit them on the slide </summary>
         const float HardStopLineLength = 1.8f;
-        const float HardStopMinLineLength = 0.5f;
         /// <summary> Where the lines and their labels have to stay, below the title </summary>
         static readonly RectangleF HardStopArea = Region(0.05f, 1.12f, SlideWidth - 0.05f, SlideHeight - 0.05f);
         const float HardStopLabelHeight = 0.4f;
@@ -502,17 +501,32 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
                 var size = new SizeF(Math.Max(0.5f, text.Length * 0.13f + 0.2f), HardStopLabelHeight);
                 //Far enough past the end, along the line, for the label's box to clear it
                 var labelDistance = Math.Abs(dx) * size.Width / 2 + Math.Abs(dy) * size.Height / 2 + HardStopLabelGap;
-                var line = new HardStopLineLayout { Start = start, Text = text };
-                for (var lineLength = HardStopLineLength; ; lineLength -= 0.05f)
+                var end = new PointF(start.X + dx * HardStopLineLength, start.Y + dy * HardStopLineLength);
+                var centre = new PointF(end.X + dx * labelDistance, end.Y + dy * labelDistance);
+                lines.Add(new HardStopLineLayout
                 {
-                    line.End = new PointF(start.X + dx * lineLength, start.Y + dy * lineLength);
-                    var centre = new PointF(line.End.X + dx * labelDistance, line.End.Y + dy * labelDistance);
-                    line.Label = new RectangleF(centre.X - size.Width / 2, centre.Y - size.Height / 2, size.Width, size.Height);
-                    if (HardStopArea.Contains(line.Label) || lineLength <= HardStopMinLineLength) break;
-                }
-                lines.Add(line);
+                    Start = start,
+                    End = end,
+                    Label = new RectangleF(centre.X - size.Width / 2, centre.Y - size.Height / 2, size.Width, size.Height),
+                    Text = text,
+                });
             }
             return lines;
+        }
+
+        /// <summary>
+        /// The picture moved, sideways or if need be up or down, just far enough for every hard stop line and its label to fit on the slide below the title.
+        /// Unchanged when they already fit or there are no lines
+        /// </summary>
+        public static RectangleF FitHardStopLines(RectangleF picture, HardStopsInfo info)
+        {
+            var lines = LayOutHardStopLines(picture, info);
+            if (lines.Count == 0) return picture;
+            var extent = lines.Select(x => RectangleF.Union(x.Label, RectangleF.FromLTRB(Math.Min(x.Start.X, x.End.X), Math.Min(x.Start.Y, x.End.Y),
+                Math.Max(x.Start.X, x.End.X), Math.Max(x.Start.Y, x.End.Y)))).Aggregate(RectangleF.Union);
+            float Shift(float low, float high, float areaLow, float areaHigh) => low < areaLow ? areaLow - low : high > areaHigh ? areaHigh - high : 0;
+            picture.Offset(Shift(extent.Left, extent.Right, HardStopArea.Left, HardStopArea.Right), Shift(extent.Top, extent.Bottom, HardStopArea.Top, HardStopArea.Bottom));
+            return picture;
         }
 
         public static void AddHardStopLines(PptxSlide slide, RectangleF? picture, HardStopsInfo info)

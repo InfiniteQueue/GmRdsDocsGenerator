@@ -81,6 +81,8 @@ namespace GmRdsDocsGenerator.Models
             //The tool changer also sits inside the robot container, so it's assigned after it
             if (mainObjects.ToolChanger is ITxDisplayableObject mainToolChanger) Categories.AssignItem(mainToolChanger, ObjCategories.MainRobotToolChanger);
             Categories.AssignItems(mainObjects.EoatToolChangers.OfType<ITxDisplayableObject>(), ObjCategories.MainEOATToolChangers);
+            //Found among the robot container's equipment, so it's assigned after it
+            Categories.AssignItem(SimObjectRetrieval.GetMainToolchanger(mainObjects.Robot, Categories[ObjCategories.MainRobotContainers]) as ITxDisplayableObject, ObjCategories.MainToolchanger);
             Categories.AssignItems(objectLists.Fencing.OfType<ITxDisplayableObject>(), ObjCategories.Fencing);
 
             Categories.AssignItems(objectLists.AllProduct

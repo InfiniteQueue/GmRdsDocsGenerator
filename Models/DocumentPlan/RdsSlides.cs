@@ -363,7 +363,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     /// <summary>
     /// Top view of the robot at the right with a red line out from its J1 axis at each J1 hard stop angle, and a space at the top left
     /// for the user to paste the J1 Hard Stop calculator. The angles are entered by the user rather than read from the study.
-    /// Only included by default for robots with a gun among their attachments
+    /// Left out of the document unless the user ticks it
     /// </summary>
     internal class HardStopsSlide : SlidePlan
     {
@@ -387,7 +387,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         {
             AddTitle(slide, Title);
             AddPlaceholder(slide, CalculatorRegion, CalculatorPlaceholder);
-            var picture = PlaceScreenshot(slide, Screenshot, RobotRegion);
+            var picture = PlaceScreenshot(slide, Screenshot, PictureRegion());
             AddHardStopLines(slide, picture, HardStops);
         }
 
@@ -395,9 +395,13 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         {
             yield return PreviewTitle(Title);
             yield return new PlaceholderPreview(CalculatorRegion, CalculatorPlaceholder);
-            yield return PreviewScreenshot(Screenshot, RobotRegion);
-            foreach (var element in PreviewHardStopLines(PictureBounds(Screenshot, RobotRegion), HardStops)) yield return element;
+            var region = PictureRegion();
+            yield return PreviewScreenshot(Screenshot, region);
+            foreach (var element in PreviewHardStopLines(PictureBounds(Screenshot, region), HardStops)) yield return element;
         }
+
+        /// <summary> The screenshot fitted into RobotRegion, then moved so the lines fit on the slide at their full length. The screenshot exactly fills it </summary>
+        RectangleF PictureRegion() => PictureBounds(Screenshot, RobotRegion) is RectangleF picture ? FitHardStopLines(picture, HardStops) : RobotRegion;
     }
 
     /// <summary> A title and a space for the user to paste an image made outside Process Simulate </summary>

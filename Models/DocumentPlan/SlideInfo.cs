@@ -556,11 +556,23 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
         private string _minAngle = string.Empty;
         /// <summary> J1's negative hard stop in degrees, as typed </summary>
-        public string MinAngle { get => _minAngle; set { if (SetProperty(ref _minAngle, value)) OnPropertyChanged(nameof(AnglesText)); } }
+        public string MinAngle { get => _minAngle; set { if (SetProperty(ref _minAngle, value)) AnglesChanged(); } }
 
         private string _maxAngle = string.Empty;
         /// <summary> J1's positive hard stop in degrees, as typed </summary>
-        public string MaxAngle { get => _maxAngle; set { if (SetProperty(ref _maxAngle, value)) OnPropertyChanged(nameof(AnglesText)); } }
+        public string MaxAngle { get => _maxAngle; set { if (SetProperty(ref _maxAngle, value)) AnglesChanged(); } }
+
+        void AnglesChanged()
+        {
+            OnPropertyChanged(nameof(AnglesText));
+            OnPropertyChanged(nameof(Preview));
+        }
+
+        /// <summary>
+        /// Roughly how the slide will look, shown in the tab so the lines can be checked while the angles are typed. Built afresh each time it's read,
+        /// so PropertyChanged is raised for it whenever the angles, the screenshot or where the axis is on it change
+        /// </summary>
+        public SlidePreview Preview => new SlidePreview(Slide, Slide.PreviewElements());
 
         /// <summary> Each angle that's a number, in degrees anticlockwise from the robot's base X seen from above, with its label </summary>
         public IEnumerable<(double Angle, string Label)> Lines => new[] { MinAngle, MaxAngle }
@@ -616,6 +628,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             var onImage = anchor.X >= 0 && anchor.X <= 1 && anchor.Y >= 0 && anchor.Y <= 1;
             AxisAnchor = onImage ? anchor : (PointF?)null;
             AxisLocation = onImage ? $"{anchor.X:P0} across, {anchor.Y:P0} down" : "Outside the screenshot, so no lines are drawn";
+            OnPropertyChanged(nameof(Preview));
         }
 
         /// <summary> Keeps the angles entered and where the axis was found </summary>
@@ -628,6 +641,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             XTip = info.XTip;
             YTip = info.YTip;
             AxisLocation = info.AxisLocation;
+            OnPropertyChanged(nameof(Preview));
         }
     }
 

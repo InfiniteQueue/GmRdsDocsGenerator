@@ -104,12 +104,6 @@ namespace GmRdsDocsGenerator.Services
             }
         }
 
-        /// <summary> Whether a gun (an ITxGun, e.g. a weld or sealer gun) is one of the robot's attachments, or inside one of them </summary>
-        public static bool HasGunAttachment(ITxObjectCollection sourceRobot)
-        {
-            return GetRobotAttachments(sourceRobot).Any(x => x is ITxGun || (x as ITxObjectCollection)?.GetAllDescendants(new TxTypeFilter(typeof(ITxGun))).Count > 0);
-        }
-
         public static IEnumerable<ITxComponent> GetRobotAttachments(ITxObjectCollection sourceRobot)
         {
 
@@ -218,6 +212,54 @@ namespace GmRdsDocsGenerator.Services
                 })
                 .OfType<ITxComponent>()
                 .FirstOrDefault();
+        }
+
+        /// <summary>
+        /// The operation the robot changes its caps in: of the operations simulating the robot, those with "cap" in their name.
+        /// If several have it, those with "capch" in their name, then the one with the most direct descendants, then the first. Null if none is left
+        /// </summary>
+        public static ITxOperation GetToolchangerOperation(ITxRobot robot)
+        {
+            var operations = TxApplication.ActiveDocument.OperationRoot.GetAllDescendants(new TxTypeFilter(typeof(ITxOperation)))
+                .OfType<ITxOperation>()
+                .Where(x => x.SimulatedObjects?.OfType<ITxObject>().Contains(robot) == true)
+                .Where(x => x.Name.IndexOf("cap", StringComparison.OrdinalIgnoreCase) >= 0)
+                .ToList();
+            if (operations.Count > 1) operations = operations.Where(x => x.Name.IndexOf("capch", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+
+            //OrderByDescending is stable, so the first is taken when several have as many
+            return operations.OrderByDescending(x => (x as ITxObjectCollection)?.GetDirectDescendants(new TxNoTypeFilter()).Count ?? 0).FirstOrDefault();
+        }
+
+        /// <summary>
+        /// The equipment in the robot containers whose bounding box centre is closest, on average, to the locations of the robot's toolchanger operation.
+        /// The robot's own equipment is left out. Null if there is no such operation, it has no locations, or there is no other equipment
+        /// </summary>
+        public static ITxComponent GetMainToolchanger(ITxRobot robot, IEnumerable<ITxObject> robotContainers)
+        {
+            var operation = GetToolchangerOperation(robot) as ITxObjectCollection;
+            var locations = operation?.GetAllDescendants(new TxTypeFilter(typeof(ITxLocatableObject)))
+                .OfType<ITxLocatableObject>()
+                .Select(x => x.AbsoluteLocation.Translation)
+                .ToList();
+            if (locations == null || locations.Count == 0) return null;
+
+            var robotParents = StepUpParents(robot).ToList<ITxObject>();
+            return robotContainers.OfType<ITxObjectCollection>()
+                .SelectMany(x => x.GetAllDescendants(new TxTypeFilter(typeof(ITxComponent))).OfType<ITxComponent>())
+                .Where(x => x.IsEquipment && !robotParents.Contains(x))
+                .Distinct()
+                .Select(x => (Component: x, Box: new TxBoundingBoxCalculator(new TxObjectList { x }).CalculateBoundingBox()))
+                .Where(x => x.Box != null)
+                .OrderBy(x => locations.Average(location => Distance(location, (x.Box.Lower + x.Box.Higher) / 2)))
+                .Select(x => x.Component)
+                .FirstOrDefault();
+        }
+
+        static double Distance(TxVector a, TxVector b)
+        {
+            var difference = a - b;
+            return Math.Sqrt(difference.X * difference.X + difference.Y * difference.Y + difference.Z * difference.Z);
         }
 
         static string FirstTwoNameParts(string name)

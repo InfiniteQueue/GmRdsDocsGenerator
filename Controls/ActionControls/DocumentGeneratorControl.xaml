@@ -135,16 +135,35 @@
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type Plan:HardStopsInfo}">
-            <StackPanel Margin="4" Grid.IsSharedSizeScope="True" HorizontalAlignment="Left">
-                <TextBlock Margin="2" TextWrapping="Wrap" MaxWidth="500" HorizontalAlignment="Left"
-                           Text="The J1 hard stops from the J1 Hard Stop calculator, in degrees. These aren't read from the study. A red line is drawn out from the J1 axis at each angle, positive anticlockwise from the robot's front seen from above, labelled without its sign."/>
-                <DataEntryControls:FieldEntry Title="J1 min hard stop:" Value="{Binding MinAngle, Mode=TwoWay}"/>
-                <DataEntryControls:FieldEntry Title="J1 max hard stop:" Value="{Binding MaxAngle, Mode=TwoWay}"/>
-                <TextBlock Margin="6,6,6,2" TextWrapping="Wrap" Text="{Binding AnglesText}"/>
-                <TextBlock Margin="6,2" TextWrapping="Wrap" Text="{Binding AxisLocation, StringFormat=J1 axis on the screenshot: {0}}"/>
-                <TextBlock Margin="6,2" TextWrapping="Wrap" Foreground="Gray" MaxWidth="500" HorizontalAlignment="Left"
-                           Text="Paste the screenshot of the J1 Hard Stop calculator into the dashed box at the top left of the slide after exporting."/>
-            </StackPanel>
+            <DockPanel Margin="4">
+                <StackPanel DockPanel.Dock="Top" Grid.IsSharedSizeScope="True" HorizontalAlignment="Left">
+                    <TextBlock Margin="2" TextWrapping="Wrap" MaxWidth="500" HorizontalAlignment="Left"
+                               Text="The J1 hard stops from the J1 Hard Stop calculator, in degrees. These aren't read from the study. A red line is drawn out from the J1 axis at each angle, positive anticlockwise from the robot's front seen from above, labelled without its sign."/>
+                    <!--Laid out like FieldEntry, but updated as each character is typed so the preview below follows along-->
+                    <Grid Margin="2.5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="Header"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Content="J1 min hard stop:" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBox Grid.Column="1" Text="{Binding MinAngle, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" MinWidth="200"/>
+                    </Grid>
+                    <Grid Margin="2.5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="Header"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Label Content="J1 max hard stop:" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBox Grid.Column="1" Text="{Binding MaxAngle, UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" MinWidth="200"/>
+                    </Grid>
+                    <TextBlock Margin="6,6,6,2" TextWrapping="Wrap" Text="{Binding AnglesText}"/>
+                    <TextBlock Margin="6,2" TextWrapping="Wrap" Text="{Binding AxisLocation, StringFormat=J1 axis on the screenshot: {0}}"/>
+                    <TextBlock Margin="6,2" TextWrapping="Wrap" Foreground="Gray" MaxWidth="500" HorizontalAlignment="Left"
+                               Text="Paste the screenshot of the J1 Hard Stop calculator into the dashed box at the top left of the slide after exporting."/>
+                </StackPanel>
+                <!--The slide preview, rebuilt as the angles change. The lines are drawn once the robot screenshot has been taken-->
+                <ContentControl Content="{Binding Preview}"/>
+            </DockPanel>
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type Plan:SlidesOverview}">
