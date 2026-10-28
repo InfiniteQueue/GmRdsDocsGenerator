@@ -260,6 +260,71 @@ namespace GmRdsDocsGenerator.Services
             return null;
         }
 
+        /// <summary>
+        /// The robot's user frames by number, e.g. "QA060_R03_B01.uf1" as listed in the object tree's Frames folder. These are the robot's system frames named
+        /// "uf" and a number (the tree adds the robot's name), along with frames in any folder named "Frames" named "uf" and a number after the robot's name and a dot.
+        /// The name before the dot only has to roughly match the robot's, ignoring case and punctuation. DCS UFrames ("dcs_uf1") aren't included
+        /// </summary>
+        public static List<(TxFrame Frame, int Number)> GetUserFrames(ITxRobot robot)
+        {
+            var robotName = NameKey(robot.Name);
+            var found = new List<(TxFrame Frame, int Number)>();
+
+            foreach (var frame in (robot as TxRobot)?.GetAllSystemFrames().OfType<TxFrame>() ?? Enumerable.Empty<TxFrame>())
+            {
+                if (UserFrameNumber(frame.Name, out var prefix) is int number && (prefix.Length == 0 || NamesMatch(prefix, robotName))) found.Add((frame, number));
+            }
+
+            foreach (var (frame, inRobotFolder) in FramesFolders().SelectMany(x => FolderFrames(x, robotName, false)))
+            {
+                if (!(UserFrameNumber(frame.Name, out var prefix) is int number)) continue;
+                //Without the robot's name, the frame has to be in a folder named after the robot, as the tree's own folders are
+                if (prefix.Length > 0 ? NamesMatch(prefix, robotName) : inRobotFolder) found.Add((frame, number));
+            }
+
+            //The system frames come first, so they're kept when a folder lists the same frame or another with its number
+            return found.GroupBy(x => x.Frame).Select(x => x.First()).GroupBy(x => x.Number).Select(x => x.First()).OrderBy(x => x.Number).ToList();
+        }
+
+        /// <summary> The number of a user frame's name ("uf1", "QA060_R03_B01.uf12"), with the name before the dot, or null if the name isn't one </summary>
+        static int? UserFrameNumber(string name, out string prefix)
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(name ?? string.Empty, @"^(?:(?<prefix>.+)\.)?uf(?<number>\d+)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            prefix = match.Success ? NameKey(match.Groups["prefix"].Value) : string.Empty;
+            return match.Success && int.TryParse(match.Groups["number"].Value, out var number) ? number : (int?)null;
+        }
+
+        /// <summary> The Frames main folder and any other folder named "Frames", e.g. inside a main folder </summary>
+        static IEnumerable<ITxObjectCollection> FramesFolders()
+        {
+            var mainFolders = TxApplication.ActiveDocument.MainFolders.OfType<ITxObjectCollection>().ToList();
+            var folders = mainFolders.Concat(mainFolders.SelectMany(x => x.GetAllDescendants(new TxTypeFilter(typeof(ITxFolder))).OfType<ITxObjectCollection>()))
+                .Concat(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(ITxFolder))).OfType<ITxObjectCollection>());
+            return folders.Where(x => string.Equals(x.Name, "Frames", StringComparison.OrdinalIgnoreCase)).Distinct();
+        }
+
+        /// <summary>
+        /// The frames in the folder and its subfolders, with whether a folder on the way is named after the robot.
+        /// Walked folder by folder, as a folder's frames can belong to another collection, e.g. the physical root
+        /// </summary>
+        static IEnumerable<(TxFrame Frame, bool InRobotFolder)> FolderFrames(ITxObjectCollection folder, string robotKey, bool inRobotFolder)
+        {
+            foreach (var child in folder.GetDirectDescendants(new TxNoTypeFilter()))
+            {
+                if (child is TxFrame frame) yield return (frame, inRobotFolder);
+                else if (child is ITxFolder subfolder)
+                {
+                    foreach (var item in FolderFrames(subfolder, robotKey, inRobotFolder || NamesMatch(NameKey(subfolder.Name), robotKey))) yield return item;
+                }
+            }
+        }
+
+        /// <summary> Lower case letters and digits only, so names differing only in case or punctuation compare equal </summary>
+        static string NameKey(string name) => new string((name ?? string.Empty).Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+
+        /// <summary> Whether one name key contains the other, e.g. "qa060r03b01" and "qa060r03b01m900" </summary>
+        static bool NamesMatch(string key, string robotKey) => key.Length > 0 && robotKey.Length > 0 && (key.Contains(robotKey) || robotKey.Contains(key));
+
         private static bool IsTopLevel(this ITxComponent txComponent)
         {
             return StepUpParents(txComponent).Any(x => x is ITxComponent) == false;

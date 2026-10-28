@@ -64,7 +64,11 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             {
                 if (previous.Tabs.FirstOrDefault(x => x.GetType() == tab.GetType() && x.Name == tab.Name) is IDocumentPlanTab previousTab) tab.KeepStateFrom(previousTab);
             }
+            OnStateKept();
         }
+
+        /// <summary> Called once the tabs have their content from the earlier plan, e.g. to point setups kept from it at this slide's information </summary>
+        protected virtual void OnStateKept() { }
 
         private bool _isPreviewed;
         /// <summary> Whether DocumentGeneratorControl is showing the slide's preview, which highlights the slide's heading </summary>

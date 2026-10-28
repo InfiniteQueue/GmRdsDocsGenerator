@@ -326,6 +326,212 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
     #endregion
 
+    #region User frames
+
+    /// <summary>
+    /// What the user enters for a Robot User frame slide, which tooling it shows and where the frame appears on its screenshots.
+    /// The station ID, tool number and the title's text in brackets aren't filled in from the study
+    /// </summary>
+    internal class UserFrameInfo : ObservableObject, IDocumentPlanTab
+    {
+        /// <param name="toolingCollections"> The collections categorised as tooling, whose direct descendants can be shown </param>
+        public UserFrameInfo(SlidePlan slide, ITxRobot robot, TxFrame frame, int number, IEnumerable<ITxObject> toolingCollections)
+        {
+            Slide = slide;
+            Frame = frame;
+            Number = number;
+            //The tree shows a robot's system frames with the robot's name, e.g. "QA060_R03_B01.uf1"
+            FrameName = frame.Name.IndexOf('.') >= 0 ? frame.Name : $"{robot.Name}.{frame.Name}";
+            _labelText = $"User Frame {number}";
+
+            var origin = frame.AbsoluteLocation.Translation;
+            ToolingChoices = toolingCollections.OfType<ITxObjectCollection>()
+                .SelectMany(x => x.GetDirectDescendants(new TxNoTypeFilter()).OfType<ITxDisplayableObject>())
+                .Distinct()
+                .Select(x => (Collection: (ITxObject)x, Centre: BoxCentre(x)))
+                .Where(x => x.Centre != null)
+                .Select(x => new ToolingChoice(x.Collection, Distance(x.Centre, origin)))
+                .OrderBy(x => x.Distance)
+                .ToList();
+            _selectedTooling = ToolingChoices.FirstOrDefault();
+        }
+
+        public SlidePlan Slide { get; }
+        public string Name => "User frame";
+        public string TabHeader => $"{Slide.TabName}: {Name}";
+
+        public TxFrame Frame { get; }
+        public int Number { get; }
+        /// <summary> As shown in the object tree </summary>
+        public string FrameName { get; }
+
+        private string _subheader = string.Empty;
+        /// <summary> The title's text in brackets, e.g. "Fixture 1" </summary>
+        public string Subheader { get => _subheader; set => SetProperty(ref _subheader, value); }
+
+        private string _stationId = string.Empty;
+        public string StationId { get => _stationId; set => SetProperty(ref _stationId, value); }
+
+        private string _toolNumber = string.Empty;
+        public string ToolNumber { get => _toolNumber; set => SetProperty(ref _toolNumber, value); }
+
+        private string _labelText;
+        /// <summary> Printed by the arrow pointing at the frame on the close-up, e.g. "User Frame 1" </summary>
+        public string LabelText { get => _labelText; set => SetProperty(ref _labelText, value); }
+
+        public string TitleText => string.IsNullOrWhiteSpace(Subheader) ? "Robot User frame" : $"Robot User frame ({Subheader.Trim()})";
+
+        /// <summary> Collections directly inside a tooling collection, nearest the frame first </summary>
+        public List<ToolingChoice> ToolingChoices { get; }
+
+        private ToolingChoice _selectedTooling;
+        /// <summary> Shown on both screenshots. Defaults to the one whose centre is nearest the frame </summary>
+        public ToolingChoice SelectedTooling
+        {
+            get => _selectedTooling;
+            set
+            {
+                if (!SetProperty(ref _selectedTooling, value)) return;
+                //Different tooling hides the frame differently
+                ViewDirection = null;
+                ViewDirectionText = "Chosen when the close-up is taken";
+            }
+        }
+
+        public ITxObject ShownCollection => SelectedTooling?.Collection;
+
+        /// <summary> Which way the close-up camera looks, chosen so the tooling hides as little of the frame as possible. The overview looks the same way </summary>
+        public TxVector ViewDirection { get; set; }
+
+        private string _viewDirectionText = "Chosen when the close-up is taken";
+        public string ViewDirectionText { get => _viewDirectionText; set => SetProperty(ref _viewDirectionText, value); }
+
+        private PointF? _overviewAnchor;
+        /// <summary> The frame's position on the tooling screenshot as a fraction of its width and height, circled on the slide </summary>
+        public PointF? OverviewAnchor { get => _overviewAnchor; private set => SetProperty(ref _overviewAnchor, value); }
+
+        private PointF? _closeUpAnchor;
+        /// <summary> The frame's position on the close-up, where the label's arrow points </summary>
+        public PointF? CloseUpAnchor { get => _closeUpAnchor; private set => SetProperty(ref _closeUpAnchor, value); }
+
+        private string _overviewLocation = "Located when the screenshot is taken";
+        public string OverviewLocation { get => _overviewLocation; private set => SetProperty(ref _overviewLocation, value); }
+
+        private string _closeUpLocation = "Located when the screenshot is taken";
+        public string CloseUpLocation { get => _closeUpLocation; private set => SetProperty(ref _closeUpLocation, value); }
+
+        public void UpdateOverviewAnchor(ViewerCapture capture)
+        {
+            OverviewAnchor = Locate(capture, out var location);
+            OverviewLocation = location;
+        }
+
+        /// <summary> Length of the frame's axes drawn on the close-up, in mm. Also how far along them the view direction checks the frame is unobscured </summary>
+        public const double AxisLength = 60;
+
+        private List<(string Name, PointF Tip)> _closeUpAxes = new List<(string Name, PointF Tip)>();
+        /// <summary>
+        /// The tip of each of the frame's axes on the close-up, as fractions like CloseUpAnchor. Drawn on the slide, as Process Simulate
+        /// doesn't draw a robot's system frames
+        /// </summary>
+        public List<(string Name, PointF Tip)> CloseUpAxes { get => _closeUpAxes; private set => SetProperty(ref _closeUpAxes, value); }
+
+        public void UpdateCloseUpAnchor(ViewerCapture capture)
+        {
+            CloseUpAnchor = Locate(capture, out var location);
+            CloseUpLocation = location;
+            var frame = Frame.AbsoluteLocation;
+            CloseUpAxes = new[] { ("X", new TxVector(AxisLength, 0, 0)), ("Y", new TxVector(0, AxisLength, 0)), ("Z", new TxVector(0, 0, AxisLength)) }
+                .Select(axis => (axis.Item1, capture.ProjectToImageFraction(frame.Translation + frame.RotateAndScale(axis.Item2))))
+                .ToList();
+        }
+
+        PointF? Locate(ViewerCapture capture, out string location)
+        {
+            var anchor = capture.ProjectToImageFraction(Frame.AbsoluteLocation.Translation);
+            var onImage = anchor.X >= 0 && anchor.X <= 1 && anchor.Y >= 0 && anchor.Y <= 1;
+            location = onImage ? $"{anchor.X:P0} across, {anchor.Y:P0} down" : "Outside the screenshot, not marked";
+            return onImage ? anchor : (PointF?)null;
+        }
+
+        /// <summary> Keeps what the user entered, the tooling chosen while it's still a choice, and what was worked out from the screenshots </summary>
+        public void KeepStateFrom(IDocumentPlanTab previous)
+        {
+            if (!(previous is UserFrameInfo info) || !Equals(info.Frame, Frame)) return;
+            Subheader = info.Subheader;
+            StationId = info.StationId;
+            ToolNumber = info.ToolNumber;
+            LabelText = info.LabelText;
+            if (ToolingChoices.FirstOrDefault(x => Equals(x.Collection, info.ShownCollection)) is ToolingChoice kept)
+            {
+                SelectedTooling = kept;
+                ViewDirection = info.ViewDirection;
+                ViewDirectionText = info.ViewDirectionText;
+            }
+            OverviewAnchor = info.OverviewAnchor;
+            OverviewLocation = info.OverviewLocation;
+            CloseUpAnchor = info.CloseUpAnchor;
+            CloseUpLocation = info.CloseUpLocation;
+            CloseUpAxes = info.CloseUpAxes;
+        }
+
+        /// <summary>
+        /// Centre of the object's bounding box, or null if it has none. The tight box around its displayed geometry is used when it lies inside the full box,
+        /// as the full box can be larger than the geometry, e.g. for kinematic devices, while the tight one can be wildly off for some devices
+        /// </summary>
+        static TxVector BoxCentre(ITxObject obj)
+        {
+            try
+            {
+                var calculator = new TxBoundingBoxCalculator(new TxObjectList { obj });
+                var full = calculator.CalculateBoundingBox();
+                if (!IsFinite(full)) return null;
+                var box = full;
+                var visible = calculator.CalculateVisibleObjectsBoundingBox();
+                const double tolerance = 1;
+                if (IsFinite(visible) && visible.Lower.X >= full.Lower.X - tolerance && visible.Lower.Y >= full.Lower.Y - tolerance && visible.Lower.Z >= full.Lower.Z - tolerance
+                    && visible.Higher.X <= full.Higher.X + tolerance && visible.Higher.Y <= full.Higher.Y + tolerance && visible.Higher.Z <= full.Higher.Z + tolerance)
+                {
+                    box = visible;
+                }
+                return new TxVector((box.Lower.X + box.Higher.X) / 2, (box.Lower.Y + box.Higher.Y) / 2, (box.Lower.Z + box.Higher.Z) / 2);
+            }
+            catch (TxException) //E.g. a collection with nothing in it
+            {
+                return null;
+            }
+        }
+
+        /// <summary> Empty boxes have infinite bounds, the wrong way round </summary>
+        static bool IsFinite(TxBoundingBox box) => box != null && box.Lower.X <= box.Higher.X && !double.IsInfinity(box.Lower.X) && !double.IsInfinity(box.Higher.X);
+
+        static double Distance(TxVector a, TxVector b)
+        {
+            var d = a - b;
+            return Math.Sqrt(TxVector.DotProduct(d, d));
+        }
+    }
+
+    /// <summary> A collection directly inside a tooling collection, offered for a User frame slide </summary>
+    internal class ToolingChoice
+    {
+        public ToolingChoice(ITxObject collection, double distance)
+        {
+            Collection = collection;
+            Distance = distance;
+            //Tooling collections are all named "TOOLING", so the station containing it identifies the collection
+            var station = collection.Collection?.Collection?.Name;
+            Description = $"{(string.IsNullOrEmpty(station) ? string.Empty : station + " › ")}{collection.Name} ({distance / 1000:0.0} m from the frame)";
+        }
+
+        public ITxObject Collection { get; }
+        /// <summary> From the frame to the collection's centre, in mm </summary>
+        public double Distance { get; }
+        public string Description { get; }
+    }
+
+    #endregion
+
     #region Document-wide tabs
 
     /// <summary> Lists every slide so they can be included or left out of the document </summary>

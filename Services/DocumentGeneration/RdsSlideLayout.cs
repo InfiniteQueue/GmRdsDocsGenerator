@@ -37,18 +37,19 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         }
 
         /// <summary> Scales a screenshot to fit the region, centred, keeping its aspect ratio </summary>
-        public static RectangleF Fit(ScreenshotPlan screenshot, RectangleF region)
+        /// <param name="alignTop"> Puts the screenshot at the top of the region rather than centring it vertically, e.g. to keep it near a label above it </param>
+        public static RectangleF Fit(ScreenshotPlan screenshot, RectangleF region, bool alignTop = false)
         {
             var scale = Math.Min(region.Width / screenshot.PixelWidth, region.Height / screenshot.PixelHeight);
             float width = screenshot.PixelWidth * scale, height = screenshot.PixelHeight * scale;
-            return new RectangleF(region.X + (region.Width - width) / 2, region.Y + (region.Height - height) / 2, width, height);
+            return new RectangleF(region.X + (region.Width - width) / 2, alignTop ? region.Y : region.Y + (region.Height - height) / 2, width, height);
         }
 
         /// <summary> Places the screenshot fitted into the region, or a placeholder when it hasn't been captured </summary>
         /// <returns> Where the picture was placed, or null if it was missing </returns>
-        public static RectangleF? PlaceScreenshot(PptxSlide slide, ScreenshotPlan screenshot, RectangleF region)
+        public static RectangleF? PlaceScreenshot(PptxSlide slide, ScreenshotPlan screenshot, RectangleF region, bool alignTop = false)
         {
-            if (!(PictureBounds(screenshot, region) is RectangleF bounds))
+            if (!(PictureBounds(screenshot, region, alignTop) is RectangleF bounds))
             {
                 AddPlaceholder(slide, region, $"Screenshot missing: {screenshot?.Name}");
                 return null;
@@ -59,7 +60,8 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         }
 
         /// <summary> Where PlaceScreenshot puts the picture, or null when it hasn't been captured </summary>
-        public static RectangleF? PictureBounds(ScreenshotPlan screenshot, RectangleF region) => screenshot?.Png == null ? (RectangleF?)null : Fit(screenshot, region);
+        public static RectangleF? PictureBounds(ScreenshotPlan screenshot, RectangleF region, bool alignTop = false) =>
+            screenshot?.Png == null ? (RectangleF?)null : Fit(screenshot, region, alignTop);
 
         /// <summary> Dashed box marking where the user should paste something, e.g. a spreadsheet screenshot </summary>
         public static void AddPlaceholder(PptxSlide slide, RectangleF region, string text)
@@ -337,13 +339,137 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
 
         #endregion
 
+        #region User frames
+
+        const string CircleRed = "FF0000";
+        const string ArrowYellow = "FFFF00";
+
+        /// <summary> Station ID and tool number, top left under the header as in the example documents </summary>
+        public static readonly RectangleF UserFrameStationBounds = new RectangleF(0.08f, 0.92f, 3.6f, 0.5f);
+        /// <summary> The tooling the frame is on, with the frame circled </summary>
+        public static readonly RectangleF UserFrameOverviewRegion = Region(0.05f, 1.50f, 4.90f, 7.40f);
+        /// <summary> The close-up, below a band for its label </summary>
+        public static readonly RectangleF UserFrameCloseUpRegion = Region(5.05f, 2.00f, 9.95f, 7.40f);
+        static readonly RectangleF UserFrameLabelBand = Region(5.05f, 1.45f, 9.95f, 1.80f);
+        static readonly SizeF UserFrameCircleSize = new SizeF(0.6f, 0.5f);
+        /// <summary> How far the label sits to the side of the frame, so the arrow comes in at an angle as in the example documents </summary>
+        const float UserFrameLabelOffset = 0.9f;
+        /// <summary> Gap left between the arrow's tip and the frame, so the tip doesn't cover it </summary>
+        const float UserFrameArrowGap = 0.06f;
+
+        public static string UserFrameStationLine(string stationId) => $"Station ID : {stationId}";
+        public static string UserFrameToolLine(string toolNumber) => $"Tool number : {toolNumber}";
+
+        public static void AddUserFrameStation(PptxSlide slide, string stationId, string toolNumber)
+        {
+            slide.AddTextBox(UserFrameStationBounds, new[]
+            {
+                new PptxParagraph(new PptxRun(UserFrameStationLine(stationId)) { Size = 12 }),
+                new PptxParagraph(new PptxRun(UserFrameToolLine(toolNumber)) { Size = 12 }),
+            }, wrap: false, name: "Station");
+        }
+
+        /// <summary> Where an anchor (a fraction of the picture's width and height) is on the slide </summary>
+        public static PointF OnPicture(RectangleF picture, PointF anchor) => new PointF(picture.X + anchor.X * picture.Width, picture.Y + anchor.Y * picture.Height);
+
+        public static RectangleF UserFrameCircle(PointF centre) =>
+            new RectangleF(centre.X - UserFrameCircleSize.Width / 2, centre.Y - UserFrameCircleSize.Height / 2, UserFrameCircleSize.Width, UserFrameCircleSize.Height);
+
+        public static void AddUserFrameCircle(PptxSlide slide, PointF centre) => slide.AddEllipse(UserFrameCircle(centre), CircleRed, 1.5, "UFrame Circle");
+
+        internal class UserFrameLabelLayout
+        {
+            public RectangleF Label;
+            /// <summary> Null when the frame isn't on the picture, so there's no arrow </summary>
+            public PointF? ArrowStart, ArrowEnd;
+        }
+
+        /// <summary> The label in the band above the close-up, to one side of the frame, with an arrow from it to the frame </summary>
+        public static UserFrameLabelLayout LayOutUserFrameLabel(string text, RectangleF? picture, PointF? anchor)
+        {
+            var width = Math.Max(0.8f, (text ?? string.Empty).Length * 0.1f + 0.3f);
+            var band = UserFrameLabelBand;
+            PointF? target = picture is RectangleF bounds && anchor is PointF fraction ? OnPicture(bounds, fraction) : (PointF?)null;
+
+            //Towards the middle of the band from the frame, so the label stays on the slide
+            var centre = target is PointF t ? t.X + (t.X > band.Left + band.Width / 2 ? -UserFrameLabelOffset : UserFrameLabelOffset) : band.Left + band.Width / 2;
+            var left = Math.Max(band.Left, Math.Min(centre - width / 2, band.Right - width));
+            var layout = new UserFrameLabelLayout { Label = new RectangleF(left, band.Top, width, band.Height) };
+            if (target is PointF end)
+            {
+                var start = new PointF(left + width / 2, band.Bottom);
+                float dx = end.X - start.X, dy = end.Y - start.Y;
+                var length = (float)Math.Sqrt(dx * dx + dy * dy);
+                layout.ArrowStart = start;
+                layout.ArrowEnd = length > UserFrameArrowGap * 2 ? new PointF(end.X - dx / length * UserFrameArrowGap, end.Y - dy / length * UserFrameArrowGap) : end;
+            }
+            return layout;
+        }
+
+        const string FrameOrange = "FF8000";
+        static readonly SizeF UserFrameAxisLetterSize = new SizeF(0.22f, 0.22f);
+
+        internal class UserFrameAxisLayout
+        {
+            public string Name;
+            public PointF Origin, Tip;
+            /// <summary> The axis letter, just past the tip </summary>
+            public RectangleF Letter;
+        }
+
+        /// <summary> The frame's axes on the picture, drawn as Process Simulate draws frames, or none when the frame isn't on it </summary>
+        public static List<UserFrameAxisLayout> LayOutUserFrameAxes(RectangleF? picture, PointF? anchor, IEnumerable<(string Name, PointF Tip)> tips)
+        {
+            var axes = new List<UserFrameAxisLayout>();
+            if (!(picture is RectangleF bounds) || !(anchor is PointF fraction)) return axes;
+            var origin = OnPicture(bounds, fraction);
+            foreach (var (name, tipFraction) in tips)
+            {
+                var tip = OnPicture(bounds, tipFraction);
+                float dx = tip.X - origin.X, dy = tip.Y - origin.Y;
+                var length = (float)Math.Sqrt(dx * dx + dy * dy);
+                if (length < 0.02f) continue; //Pointing at the camera
+                var letterCentre = new PointF(tip.X + dx / length * 0.1f, tip.Y + dy / length * 0.1f);
+                axes.Add(new UserFrameAxisLayout
+                {
+                    Name = name,
+                    Origin = origin,
+                    Tip = tip,
+                    Letter = new RectangleF(letterCentre.X - UserFrameAxisLetterSize.Width / 2, letterCentre.Y - UserFrameAxisLetterSize.Height / 2,
+                        UserFrameAxisLetterSize.Width, UserFrameAxisLetterSize.Height),
+                });
+            }
+            return axes;
+        }
+
+        public static void AddUserFrameAxes(PptxSlide slide, RectangleF? picture, PointF? anchor, IEnumerable<(string Name, PointF Tip)> tips)
+        {
+            foreach (var axis in LayOutUserFrameAxes(picture, anchor, tips))
+            {
+                slide.AddLine(axis.Origin, axis.Tip, FrameOrange, 1.5, name: $"UFrame {axis.Name} Axis");
+                var letter = new PptxParagraph(new PptxRun(axis.Name) { Size = 9, Bold = true, Font = Arial, Color = FrameOrange }) { Alignment = PptxAlignment.Centre };
+                slide.AddTextBox(axis.Letter, new[] { letter }, name: $"UFrame {axis.Name} Letter");
+            }
+        }
+
+        public static void AddUserFrameLabel(PptxSlide slide, string text, RectangleF? picture, PointF? anchor)
+        {
+            var layout = LayOutUserFrameLabel(text, picture, anchor);
+            var paragraph = new PptxParagraph(new PptxRun(text ?? string.Empty) { Size = 12, Bold = true, Font = Arial, Color = Black }) { Alignment = PptxAlignment.Centre };
+            slide.AddTextBox(layout.Label, new[] { paragraph }, wrap: false, name: "UFrame Label");
+            if (layout.ArrowStart is PointF start && layout.ArrowEnd is PointF end) slide.AddLine(start, end, ArrowYellow, 3, arrowAtEnd: true, name: "UFrame Arrow");
+        }
+
+        #endregion
+
         #region Preview
 
         //Roughly what the Add methods above put on the slide, for the slide preview. Clicking an element opens its tab
 
         public static TitlePreview PreviewTitle(string title) => new TitlePreview(TitleBounds, title);
 
-        public static ScreenshotPreview PreviewScreenshot(ScreenshotPlan screenshot, RectangleF region) => new ScreenshotPreview(PictureBounds(screenshot, region) ?? region, screenshot);
+        public static ScreenshotPreview PreviewScreenshot(ScreenshotPlan screenshot, RectangleF region, bool alignTop = false) =>
+            new ScreenshotPreview(PictureBounds(screenshot, region, alignTop) ?? region, screenshot);
 
         public static IEnumerable<SlidePreviewElement> PreviewCommentsBox(CommentsInfo comments)
         {
@@ -365,6 +491,23 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         public static TextPreview PreviewSynchronizePosition(SyncPoseInfo syncPose)
         {
             return new TextPreview(SynchronizePositionBounds, syncPose, $"Synchronize Position: {syncPose.SynchronizePosition}", Enumerable.Empty<string>(), boxed: false);
+        }
+
+        public static TextPreview PreviewUserFrameStation(UserFrameInfo info)
+        {
+            return new TextPreview(UserFrameStationBounds, info, UserFrameStationLine(info.StationId), new[] { UserFrameToolLine(info.ToolNumber) }, boxed: false);
+        }
+
+        public static IEnumerable<SlidePreviewElement> PreviewUserFrameLabel(UserFrameInfo info, RectangleF? picture)
+        {
+            foreach (var axis in LayOutUserFrameAxes(picture, info.CloseUpAnchor, info.CloseUpAxes))
+            {
+                yield return new ArrowPreview(axis.Origin, axis.Tip);
+                yield return new TextPreview(axis.Letter, info, axis.Name, Enumerable.Empty<string>(), boxed: false);
+            }
+            var layout = LayOutUserFrameLabel(info.LabelText, picture, info.CloseUpAnchor);
+            if (layout.ArrowStart is PointF start && layout.ArrowEnd is PointF end) yield return new ArrowPreview(start, end);
+            yield return new TextPreview(layout.Label, info, info.LabelText, Enumerable.Empty<string>(), boxed: false);
         }
 
         /// <param name="syncPose"> The tab opened by clicking the graphic </param>

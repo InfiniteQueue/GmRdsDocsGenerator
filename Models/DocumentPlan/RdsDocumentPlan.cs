@@ -117,6 +117,13 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
             plan.Slides.Add(new PlaceholderSlide("L10 RV Life Estimation", "Paste the image of the L10 RV analysis summary here"));
 
+            //One slide per user frame, after the L10 slide as in the example documents
+            var tooling = categories[ObjCategories.Tooling].ToList();
+            foreach (var (frame, number) in SimObjectRetrieval.GetUserFrames(robot))
+            {
+                plan.Slides.Add(new UserFrameSlide(job.ViewStates, robot, frame, number, tooling));
+            }
+
             plan.Tabs.Add(new SlidesOverview(plan.Slides));
             plan.Tabs.Add(new HeaderInfo(plan));
             plan.Tabs.AddRange(plan.Slides.SelectMany(x => x.Tabs));

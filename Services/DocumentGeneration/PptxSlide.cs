@@ -94,6 +94,23 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
                 TextBody(paragraphs ?? new[] { new PptxParagraph() }, wrap: true, anchorCentre: true)));
         }
 
+        /// <summary> An unfilled ellipse outline, e.g. circling something on a picture </summary>
+        public void AddEllipse(RectangleF bounds, string lineColor, double lineWidth, string name = "Oval")
+        {
+            var id = nextShapeId++;
+            shapeTree.Add(new XElement(P + "sp",
+                new XElement(P + "nvSpPr",
+                    new XElement(P + "cNvPr", new XAttribute("id", id), new XAttribute("name", $"{name} {id}")),
+                    new XElement(P + "cNvSpPr"),
+                    new XElement(P + "nvPr")),
+                new XElement(P + "spPr",
+                    Transform(bounds),
+                    PresetGeometry("ellipse"),
+                    new XElement(A + "noFill"),
+                    Line(lineColor, lineWidth, dashed: false, arrowAtEnd: false)),
+                TextBody(new[] { new PptxParagraph() }, wrap: true, anchorCentre: true)));
+        }
+
         /// <param name="arrowAtEnd"> Draws a triangular arrow head at the end point </param>
         public void AddLine(PointF start, PointF end, string color, double width, bool arrowAtEnd = false, string name = "Straight Connector")
         {

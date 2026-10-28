@@ -75,6 +75,12 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         public ScreenshotPlan Screenshot { get; }
     }
 
+    /// <summary> An ellipse circling something on a screenshot, e.g. a user frame. Not clickable, so it doesn't cover the screenshot </summary>
+    internal class EllipsePreview : SlidePreviewElement
+    {
+        public EllipsePreview(RectangleF region) : base(region, null) { }
+    }
+
     /// <summary> An arrow, e.g. from a zone label to its zone. Not clickable, so it doesn't cover the screenshot it points into </summary>
     internal class ArrowPreview : SlidePreviewElement
     {

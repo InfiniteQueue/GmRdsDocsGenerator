@@ -110,6 +110,30 @@
             </StackPanel>
         </DataTemplate>
 
+        <DataTemplate DataType="{x:Type Plan:UserFrameInfo}">
+            <StackPanel Margin="4" Grid.IsSharedSizeScope="True" HorizontalAlignment="Left">
+                <TextBlock Margin="2" TextWrapping="Wrap" FontWeight="Bold" Text="{Binding FrameName, StringFormat=User frame {0}}"/>
+                <TextBlock Margin="2" TextWrapping="Wrap" Text="Printed on the slide. These aren't filled in from the study."/>
+                <DataEntryControls:FieldEntry Title="Title (in brackets):" Value="{Binding Subheader, Mode=TwoWay}"/>
+                <DataEntryControls:FieldEntry Title="Station ID:" Value="{Binding StationId, Mode=TwoWay}"/>
+                <DataEntryControls:FieldEntry Title="Tool number:" Value="{Binding ToolNumber, Mode=TwoWay}"/>
+                <DataEntryControls:FieldEntry Title="Label:" Value="{Binding LabelText, Mode=TwoWay}"/>
+                <Grid Margin="2.5">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Header"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Label Content="Tooling shown:" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding ToolingChoices}" SelectedItem="{Binding SelectedTooling}" DisplayMemberPath="Description" VerticalAlignment="Center" MinWidth="200"/>
+                </Grid>
+                <TextBlock Margin="6,2" TextWrapping="Wrap" Foreground="Gray" MaxWidth="500" HorizontalAlignment="Left"
+                           Text="Starts as the collection directly inside a TOOLING collection whose centre is nearest the frame. Retake both screenshots after changing it."/>
+                <TextBlock Margin="6,6,6,2" TextWrapping="Wrap" Text="{Binding ViewDirectionText}"/>
+                <TextBlock Margin="6,2" TextWrapping="Wrap" Text="{Binding OverviewLocation, StringFormat=Circled on the tooling screenshot: {0}}"/>
+                <TextBlock Margin="6,2" TextWrapping="Wrap" Text="{Binding CloseUpLocation, StringFormat=Arrow on the close-up: {0}}"/>
+            </StackPanel>
+        </DataTemplate>
+
         <DataTemplate DataType="{x:Type Plan:SlidesOverview}">
             <StackPanel Margin="4">
                 <TextBlock Margin="2" TextWrapping="Wrap" Text="Slides in the document. Untick any to leave out before taking the screenshots, as only the ticked slides' screenshots are taken. The list follows the categories, and the DCS slides start ticked when the robot uses DCS. Unticked slides' tabs are disabled."/>
@@ -240,6 +264,10 @@
                     <TextBlock Text="{Binding Text}" FontStyle="Italic" Foreground="Gray"/>
                 </Viewbox>
             </Grid>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type Plan:EllipsePreview}">
+            <Ellipse Stroke="Red" StrokeThickness="1.5" IsHitTestVisible="False"/>
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type Plan:ArrowPreview}">

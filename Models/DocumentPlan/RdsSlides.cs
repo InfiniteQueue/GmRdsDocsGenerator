@@ -288,6 +288,67 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         }
     }
 
+    /// <summary>
+    /// One of the robot's user frames: the tooling it's on at the left with the frame circled, and a close-up of the frame at the right
+    /// with a labelled arrow pointing at it. The title's text in brackets, the station ID and the tool number are entered by the user
+    /// </summary>
+    internal class UserFrameSlide : SlidePlan
+    {
+        /// <param name="toolingCollections"> The collections categorised as tooling, whose direct descendants can be shown </param>
+        public UserFrameSlide(ViewStateManager viewStates, ITxRobot robot, TxFrame frame, int number, IEnumerable<ITxObject> toolingCollections)
+            : base("Robot User frame", $"User Frame {number}", $"{nameof(UserFrameSlide)} {number}")
+        {
+            Info = new UserFrameInfo(this, robot, frame, number, toolingCollections);
+
+            //The close-up is taken first, as it chooses the view direction the overview uses
+            var closeUp = NewSetup<ViewSetupUserFrameCloseUp>(viewStates);
+            closeUp.Info = Info;
+            CloseUp = AddScreenshot("UFrame Close-up", closeUp);
+            CloseUp.Captured += Info.UpdateCloseUpAnchor;
+
+            var overview = NewSetup<ViewSetupUserFrameOverview>(viewStates);
+            overview.Info = Info;
+            Overview = AddScreenshot("UFrame Tooling", overview);
+            Overview.Captured += Info.UpdateOverviewAnchor;
+        }
+
+        public ScreenshotPlan CloseUp { get; }
+        public ScreenshotPlan Overview { get; }
+        public UserFrameInfo Info { get; }
+
+        public override IEnumerable<IDocumentPlanTab> InfoTabs => new[] { Info };
+
+        /// <summary> Setups kept from the earlier plan still point at its information </summary>
+        protected override void OnStateKept()
+        {
+            foreach (var setup in Screenshots.Select(x => x.Setup).OfType<ViewSetupUserFrameBase>()) setup.Info = Info;
+        }
+
+        public override void Compose(PptxSlide slide)
+        {
+            AddTitle(slide, Info.TitleText);
+            AddUserFrameStation(slide, Info.StationId, Info.ToolNumber);
+            var overview = PlaceScreenshot(slide, Overview, UserFrameOverviewRegion, alignTop: true);
+            if (overview is RectangleF picture && Info.OverviewAnchor is PointF anchor) AddUserFrameCircle(slide, OnPicture(picture, anchor));
+            var closeUp = PlaceScreenshot(slide, CloseUp, UserFrameCloseUpRegion, alignTop: true);
+            AddUserFrameAxes(slide, closeUp, Info.CloseUpAnchor, Info.CloseUpAxes);
+            AddUserFrameLabel(slide, Info.LabelText, closeUp, Info.CloseUpAnchor);
+        }
+
+        public override IEnumerable<SlidePreviewElement> PreviewElements()
+        {
+            yield return PreviewTitle(Info.TitleText);
+            yield return PreviewUserFrameStation(Info);
+            yield return PreviewScreenshot(Overview, UserFrameOverviewRegion, alignTop: true);
+            if (PictureBounds(Overview, UserFrameOverviewRegion, alignTop: true) is RectangleF picture && Info.OverviewAnchor is PointF anchor)
+            {
+                yield return new EllipsePreview(UserFrameCircle(OnPicture(picture, anchor)));
+            }
+            yield return PreviewScreenshot(CloseUp, UserFrameCloseUpRegion, alignTop: true);
+            foreach (var element in PreviewUserFrameLabel(Info, PictureBounds(CloseUp, UserFrameCloseUpRegion, alignTop: true))) yield return element;
+        }
+    }
+
     /// <summary> A title and a space for the user to paste an image made outside Process Simulate </summary>
     internal class PlaceholderSlide : SlidePlan
     {

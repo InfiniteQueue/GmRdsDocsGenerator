@@ -173,6 +173,21 @@ namespace GmRdsDocsGenerator.Models
             ColorItems((category, item) => Ancestry(item).Any(roots.Contains));
         }
 
+        /// <summary>
+        /// Gives the categorised objects containing or inside the given one the colour they had before they were categorised, so it's shown in its own colours.
+        /// Containers are restored before what's inside them, as restoring a container's colour restores everything inside it
+        /// </summary>
+        public void RestoreOriginalColorsAround(ITxObject obj)
+        {
+            var ancestry = Ancestry(obj).ToList();
+            var items = categoryLists.Values.SelectMany(x => x)
+                .Where(item => ancestry.Contains(item) || Ancestry(item).Contains(obj))
+                .Distinct()
+                .OrderBy(item => Ancestry(item).Count())
+                .ToList();
+            foreach (var item in items) RestoreOriginalColor(item);
+        }
+
         /// <summary> Colours the categorised objects matching the filter. Objects inside others are coloured after them, as colouring an object colours everything inside it </summary>
         void ColorItems(Func<ObjCategories, ITxDisplayableObject, bool> filter)
         {
