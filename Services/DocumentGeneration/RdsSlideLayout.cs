@@ -498,13 +498,17 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             return new TextPreview(UserFrameStationBounds, info, UserFrameStationLine(info.StationId), new[] { UserFrameToolLine(info.ToolNumber) }, boxed: false);
         }
 
-        public static IEnumerable<SlidePreviewElement> PreviewUserFrameLabel(UserFrameInfo info, RectangleF? picture)
+        public static IEnumerable<SlidePreviewElement> PreviewUserFrameAxes(UserFrameInfo info, RectangleF? picture)
         {
             foreach (var axis in LayOutUserFrameAxes(picture, info.CloseUpAnchor, info.CloseUpAxes))
             {
                 yield return new ArrowPreview(axis.Origin, axis.Tip);
                 yield return new TextPreview(axis.Letter, info, axis.Name, Enumerable.Empty<string>(), boxed: false);
             }
+        }
+
+        public static IEnumerable<SlidePreviewElement> PreviewUserFrameLabel(UserFrameInfo info, RectangleF? picture)
+        {
             var layout = LayOutUserFrameLabel(info.LabelText, picture, info.CloseUpAnchor);
             if (layout.ArrowStart is PointF start && layout.ArrowEnd is PointF end) yield return new ArrowPreview(start, end);
             yield return new TextPreview(layout.Label, info, info.LabelText, Enumerable.Empty<string>(), boxed: false);

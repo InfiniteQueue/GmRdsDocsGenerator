@@ -431,8 +431,8 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
         private List<(string Name, PointF Tip)> _closeUpAxes = new List<(string Name, PointF Tip)>();
         /// <summary>
-        /// The tip of each of the frame's axes on the close-up, as fractions like CloseUpAnchor. Drawn on the slide, as Process Simulate
-        /// doesn't draw a robot's system frames
+        /// The tip of each of the frame's axes on the close-up, as fractions like CloseUpAnchor, for drawing the axes on the slide.
+        /// Only drawn when UserFrameSlide.DrawFrameAxes is on, as the close-up normally shows Process Simulate's own frame
         /// </summary>
         public List<(string Name, PointF Tip)> CloseUpAxes { get => _closeUpAxes; private set => SetProperty(ref _closeUpAxes, value); }
 

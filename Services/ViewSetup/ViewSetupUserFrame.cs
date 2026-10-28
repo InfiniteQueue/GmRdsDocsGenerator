@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GmRdsDocsGenerator.Constants;
 using GmRdsDocsGenerator.Models.DocumentPlan;
 using GmRdsDocsGenerator.Services.DocumentGeneration;
 using GmRdsDocsGenerator.Statics;
@@ -10,8 +11,8 @@ using Tecnomatix.Engineering.DataTypes.Graphics;
 namespace GmRdsDocsGenerator.Services.ViewSetup
 {
     /// <summary>
-    /// Shows the tooling chosen for a robot user frame's slide, in the tooling's own colours. The frame itself isn't shown, as Process Simulate
-    /// doesn't draw a robot's system frames even when they're displayed, so the slide draws its axes instead
+    /// Shows the tooling chosen for a robot user frame's slide, in the tooling's own colours, with the frame in orange.
+    /// A robot's system frames are white, so they wouldn't show against the background. The frame is still hidden wherever it's inside the tooling
     /// </summary>
     internal abstract class ViewSetupUserFrameBase : ViewSetupBase
     {
@@ -20,6 +21,11 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
         /// <summary> Height of the close-up's view around the frame, in mm </summary>
         protected const double CloseUpViewHeight = 700;
+
+        /// <summary> The frame shown in orange, given back its colour in Cleanup, or null if none has been recoloured </summary>
+        TxFrame recoloredFrame;
+        /// <summary> The recoloured frame's colour before it was shown in orange, or null if it had none assigned </summary>
+        TxColor originalFrameColor;
 
         protected void ShowTooling()
         {
@@ -33,6 +39,29 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             //Before the view direction is chosen and the camera zoomed, so frames inside the tooling aren't picked or framed
             HideUnwantedParts();
             FeatureLineShadedView();
+        }
+
+        protected override void ShowFrames()
+        {
+            var frame = Info.Frame;
+            if (recoloredFrame != frame)
+            {
+                RestoreFrameColor();
+                try { originalFrameColor = frame.Color; }
+                catch (TxException) { originalFrameColor = null; } //Thrown by objects with no colour assigned
+                recoloredFrame = frame;
+            }
+            frame.Color = GMColours.Orange;
+            frame.Display();
+        }
+
+        void RestoreFrameColor()
+        {
+            if (recoloredFrame == null) return;
+            if (originalFrameColor != null) recoloredFrame.Color = originalFrameColor;
+            else recoloredFrame.RestoreColor();
+            recoloredFrame = null;
+            originalFrameColor = null;
         }
 
         protected TxVector FrameOrigin => Info.Frame.AbsoluteLocation.Translation;
@@ -192,6 +221,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
         protected override void Cleanup()
         {
+            RestoreFrameColor();
             TxApplication.CommandsManager.ExecuteCommand("GraphicViewer.ShadedMode");
         }
     }

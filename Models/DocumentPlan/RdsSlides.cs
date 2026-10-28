@@ -318,6 +318,12 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
         public override IEnumerable<IDocumentPlanTab> InfoTabs => new[] { Info };
 
+        /// <summary>
+        /// Whether to draw the frame's axes over the close-up. Off, as the close-up shows Process Simulate's own frame,
+        /// but kept for frames the tooling hides, which the screenshot can't show
+        /// </summary>
+        static readonly bool DrawFrameAxes = false;
+
         /// <summary> Setups kept from the earlier plan still point at its information </summary>
         protected override void OnStateKept()
         {
@@ -331,7 +337,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             var overview = PlaceScreenshot(slide, Overview, UserFrameOverviewRegion, alignTop: true);
             if (overview is RectangleF picture && Info.OverviewAnchor is PointF anchor) AddUserFrameCircle(slide, OnPicture(picture, anchor));
             var closeUp = PlaceScreenshot(slide, CloseUp, UserFrameCloseUpRegion, alignTop: true);
-            AddUserFrameAxes(slide, closeUp, Info.CloseUpAnchor, Info.CloseUpAxes);
+            if (DrawFrameAxes) AddUserFrameAxes(slide, closeUp, Info.CloseUpAnchor, Info.CloseUpAxes);
             AddUserFrameLabel(slide, Info.LabelText, closeUp, Info.CloseUpAnchor);
         }
 
@@ -345,7 +351,12 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
                 yield return new EllipsePreview(UserFrameCircle(OnPicture(picture, anchor)));
             }
             yield return PreviewScreenshot(CloseUp, UserFrameCloseUpRegion, alignTop: true);
-            foreach (var element in PreviewUserFrameLabel(Info, PictureBounds(CloseUp, UserFrameCloseUpRegion, alignTop: true))) yield return element;
+            var closeUp = PictureBounds(CloseUp, UserFrameCloseUpRegion, alignTop: true);
+            if (DrawFrameAxes)
+            {
+                foreach (var element in PreviewUserFrameAxes(Info, closeUp)) yield return element;
+            }
+            foreach (var element in PreviewUserFrameLabel(Info, closeUp)) yield return element;
         }
     }
 
