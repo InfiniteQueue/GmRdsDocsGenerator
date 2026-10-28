@@ -92,6 +92,9 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
                 }
             }
 
+            //Planned for every robot, so it can be ticked when the cap changer wasn't found, but only included when it was
+            plan.Slides.Add(new CapChangerSetupSlide(job.ViewStates) { DefaultInclude = categories[ObjCategories.MainCapChanger].Any() });
+
             plan.Slides.Add(new SingleScreenshotSlide("Restricted Space Envelope", "Restricted Space Envelope", "Restricted Space Envelope",
                 NewSetup<ViewSetupRestrictedSpaceEnvelope>(job.ViewStates)));
             //Planned for every robot, but left out unless the user ticks it

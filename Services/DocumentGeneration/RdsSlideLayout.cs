@@ -541,6 +541,161 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
 
         #endregion
 
+        #region Cap changer setup
+
+        //Templates for the user to line up with the screenshots and fill in, as the slide doesn't measure the cap changer's setup.
+        //Placed where the example documents measure it, as fractions of the picture, so they start near the cap changer when it's framed similarly
+
+        const double CapChangerLineWidth = 2.25;
+        public const string CapChangerAngleText = "XX Degrees";
+        public const string CapChangerDistanceText = "XX mm";
+        const float CapChangerLabelHeight = 0.29f;
+        const float CapChangerLabelGap = 0.04f;
+
+        /// <summary> A reference line, a second line glued to its start so it pivots there, and an arc with arrows between them </summary>
+        internal class AngleTemplate
+        {
+            public PointF Vertex;
+            /// <summary> Degrees clockwise from the slide's right, as PowerPoint measures them </summary>
+            public float FirstAngle;
+            /// <summary> From the first line to the second, clockwise when positive </summary>
+            public float Sweep;
+            public float FirstLength, SecondLength, ArcRadius;
+            public RectangleF Label;
+
+            public PointF FirstEnd => Along(Vertex, FirstAngle, FirstLength);
+            public PointF SecondEnd => Along(Vertex, FirstAngle + Sweep, SecondLength);
+            /// <summary> Arcs are drawn clockwise, so from whichever line is anticlockwise of the other </summary>
+            public float ArcStart => Sweep >= 0 ? FirstAngle : FirstAngle + Sweep;
+            public float ArcEnd => ArcStart + Math.Abs(Sweep);
+        }
+
+        /// <summary> Two extension lines, each from the feature measured to an end, with a double-headed arrow glued between their ends </summary>
+        internal class DimensionTemplate
+        {
+            public PointF FirstFeature, FirstEnd, SecondFeature, SecondEnd;
+            public RectangleF Label;
+        }
+
+        internal enum LabelSide { Above, Below, Right }
+
+        /// <summary> The templates drawn over one copy of a cap changer screenshot </summary>
+        internal class CapChangerTemplates
+        {
+            public List<AngleTemplate> Angles = new List<AngleTemplate>();
+            public List<DimensionTemplate> Dimensions = new List<DimensionTemplate>();
+        }
+
+        /// <summary> The cap changer's angles on the first copy of the plan view </summary>
+        public static CapChangerTemplates CapChangerPlanAngles(RectangleF picture) => new CapChangerTemplates
+        {
+            Angles =
+            {
+                Angle(OnPicture(picture, new PointF(0.609f, 0.251f)), firstAngle: 270, sweep: 90, firstLength: 0.57f, secondLength: 0.45f, arcRadius: 0.25f,
+                    labelCentre: new PointF(0.55f, -0.42f)),
+                Angle(OnPicture(picture, new PointF(0.716f, 0.311f)), firstAngle: 180, sweep: -112, firstLength: 0.40f, secondLength: 1.30f, arcRadius: 0.5f,
+                    labelCentre: new PointF(-0.35f, 0.75f)),
+            },
+        };
+
+        /// <summary> Distances across and along the robot to the cap changer on the second copy of the plan view </summary>
+        public static CapChangerTemplates CapChangerPlanDimensions(RectangleF picture) => new CapChangerTemplates
+        {
+            Dimensions =
+            {
+                Dimension(picture, new PointF(0.610f, 0.395f), new PointF(0.610f, 0.132f), new PointF(0.807f, 0.488f), new PointF(0.807f, 0.132f), LabelSide.Above),
+                Dimension(picture, new PointF(0.902f, 0.474f), new PointF(0.729f, 0.474f), new PointF(0.890f, 0.740f), new PointF(0.729f, 0.740f), LabelSide.Right),
+            },
+        };
+
+        /// <summary> The cap changer's height on the first copy of the front view </summary>
+        public static CapChangerTemplates CapChangerFrontHeight(RectangleF picture) => new CapChangerTemplates
+        {
+            Dimensions = { Dimension(picture, new PointF(0.801f, 0.082f), new PointF(1.021f, 0.082f), new PointF(0.415f, 0.980f), new PointF(1.021f, 0.980f), LabelSide.Right) },
+        };
+
+        /// <summary> The cap changer's distance from the riser on the second copy of the front view </summary>
+        public static CapChangerTemplates CapChangerFrontDistance(RectangleF picture) => new CapChangerTemplates
+        {
+            Dimensions = { Dimension(picture, new PointF(0.528f, 0.725f), new PointF(0.528f, 0.922f), new PointF(0.872f, 0.732f), new PointF(0.872f, 0.922f), LabelSide.Below) },
+        };
+
+        /// <param name="labelCentre"> Where the label's centre is from the vertex, in inches </param>
+        static AngleTemplate Angle(PointF vertex, float firstAngle, float sweep, float firstLength, float secondLength, float arcRadius, PointF labelCentre)
+        {
+            return new AngleTemplate
+            {
+                Vertex = vertex,
+                FirstAngle = firstAngle,
+                Sweep = sweep,
+                FirstLength = firstLength,
+                SecondLength = secondLength,
+                ArcRadius = arcRadius,
+                Label = CapChangerLabel(new PointF(vertex.X + labelCentre.X, vertex.Y + labelCentre.Y), CapChangerAngleText),
+            };
+        }
+
+        /// <param name="firstFeature"> Where the first extension line starts, as a fraction of the picture's width and height, like the other points </param>
+        static DimensionTemplate Dimension(RectangleF picture, PointF firstFeature, PointF firstEnd, PointF secondFeature, PointF secondEnd, LabelSide side)
+        {
+            var dimension = new DimensionTemplate
+            {
+                FirstFeature = OnPicture(picture, firstFeature),
+                FirstEnd = OnPicture(picture, firstEnd),
+                SecondFeature = OnPicture(picture, secondFeature),
+                SecondEnd = OnPicture(picture, secondEnd),
+            };
+            var middle = new PointF((dimension.FirstEnd.X + dimension.SecondEnd.X) / 2, (dimension.FirstEnd.Y + dimension.SecondEnd.Y) / 2);
+            var width = CapChangerLabelWidth(CapChangerDistanceText);
+            var offset = side == LabelSide.Right ? new PointF(CapChangerLabelGap + width / 2, 0)
+                : new PointF(0, (CapChangerLabelGap + CapChangerLabelHeight / 2) * (side == LabelSide.Above ? -1 : 1));
+            dimension.Label = CapChangerLabel(new PointF(middle.X + offset.X, middle.Y + offset.Y), CapChangerDistanceText);
+            return dimension;
+        }
+
+        static RectangleF CapChangerLabel(PointF centre, string text)
+        {
+            var width = CapChangerLabelWidth(text);
+            return new RectangleF(centre.X - width / 2, centre.Y - CapChangerLabelHeight / 2, width, CapChangerLabelHeight);
+        }
+
+        /// <summary> Rough width of 11pt bold text, enough to size the box until PowerPoint refits it </summary>
+        static float CapChangerLabelWidth(string text) => text.Length * 0.09f + 0.2f;
+
+        /// <summary> The point a distance from start in a direction, in degrees clockwise from the slide's right </summary>
+        static PointF Along(PointF start, float degrees, float distance) =>
+            new PointF(start.X + distance * (float)Math.Cos(degrees * Math.PI / 180), start.Y + distance * (float)Math.Sin(degrees * Math.PI / 180));
+
+        /// <summary> Each template as its own group, so it can be moved as one </summary>
+        public static void AddCapChangerTemplates(PptxSlide slide, CapChangerTemplates templates)
+        {
+            foreach (var angle in templates.Angles)
+            {
+                using (slide.BeginGroup("Angle"))
+                {
+                    var first = slide.AddLine(angle.Vertex, angle.FirstEnd, Black, CapChangerLineWidth, name: "Angle Line");
+                    slide.AddLine(angle.Vertex, angle.SecondEnd, Black, CapChangerLineWidth, name: "Angle Line", startConnection: (first, 0));
+                    slide.AddArc(angle.Vertex, angle.ArcRadius, angle.ArcStart, angle.ArcEnd, Black, CapChangerLineWidth, arrows: true, name: "Angle Arc");
+                    slide.AddTextBox(angle.Label, new[] { CapChangerParagraph(CapChangerAngleText) }, wrap: false, name: "Angle Label");
+                }
+            }
+            foreach (var dimension in templates.Dimensions)
+            {
+                using (slide.BeginGroup("Dimension"))
+                {
+                    var first = slide.AddLine(dimension.FirstFeature, dimension.FirstEnd, Black, CapChangerLineWidth, name: "Extension Line");
+                    var second = slide.AddLine(dimension.SecondFeature, dimension.SecondEnd, Black, CapChangerLineWidth, name: "Extension Line");
+                    slide.AddLine(dimension.FirstEnd, dimension.SecondEnd, Black, CapChangerLineWidth, arrowAtEnd: true, name: "Dimension Arrow",
+                        arrowAtStart: true, startConnection: (first, 1), endConnection: (second, 1));
+                    slide.AddTextBox(dimension.Label, new[] { CapChangerParagraph(CapChangerDistanceText) }, wrap: false, name: "Dimension Label");
+                }
+            }
+        }
+
+        static PptxParagraph CapChangerParagraph(string text) => new PptxParagraph(new PptxRun(text) { Size = 11, Bold = true, Color = Black }) { Alignment = PptxAlignment.Centre };
+
+        #endregion
+
         #region Preview
 
         //Roughly what the Add methods above put on the slide, for the slide preview. Clicking an element opens its tab
@@ -599,6 +754,30 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             {
                 yield return new ArrowPreview(line.Start, line.End, head: false, stroke: "Red");
                 yield return new TextPreview(line.Label, info, line.Text, Enumerable.Empty<string>(), boxed: false);
+            }
+        }
+
+        public static IEnumerable<SlidePreviewElement> PreviewCapChangerTemplates(CapChangerTemplates templates)
+        {
+            const int arcPieces = 8;
+            foreach (var angle in templates.Angles)
+            {
+                yield return new ArrowPreview(angle.Vertex, angle.FirstEnd, head: false);
+                yield return new ArrowPreview(angle.Vertex, angle.SecondEnd, head: false);
+                //The arc as short straight pieces
+                var step = (angle.ArcEnd - angle.ArcStart) / arcPieces;
+                for (int i = 0; i < arcPieces; i++)
+                {
+                    yield return new ArrowPreview(Along(angle.Vertex, angle.ArcStart + step * i, angle.ArcRadius), Along(angle.Vertex, angle.ArcStart + step * (i + 1), angle.ArcRadius), head: false);
+                }
+                yield return new TextPreview(angle.Label, null, CapChangerAngleText, Enumerable.Empty<string>(), boxed: false);
+            }
+            foreach (var dimension in templates.Dimensions)
+            {
+                yield return new ArrowPreview(dimension.FirstFeature, dimension.FirstEnd, head: false);
+                yield return new ArrowPreview(dimension.SecondFeature, dimension.SecondEnd, head: false);
+                yield return new ArrowPreview(dimension.FirstEnd, dimension.SecondEnd, head: false);
+                yield return new TextPreview(dimension.Label, null, CapChangerDistanceText, Enumerable.Empty<string>(), boxed: false);
             }
         }
 

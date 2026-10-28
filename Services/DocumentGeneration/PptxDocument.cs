@@ -34,7 +34,8 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         readonly PackagePart presentationPart;
         readonly XDocument presentationXml;
         readonly List<PptxSlide> slides = new List<PptxSlide>();
-        int imageCount;
+        /// <summary> Where each image added is stored, keyed by the array itself </summary>
+        readonly Dictionary<byte[], Uri> imageUris = new Dictionary<byte[], Uri>();
 
         PptxDocument(Package package)
         {
@@ -88,12 +89,19 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             return slide;
         }
 
-        /// <summary> Adds a PNG to the package and returns the relationship id the slide uses to reference it </summary>
+        /// <summary>
+        /// Adds a PNG to the package and returns the relationship id the slide uses to reference it.
+        /// The same image placed again, e.g. a screenshot shown twice, is stored once
+        /// </summary>
         internal string AddImage(PackagePart slidePart, byte[] png)
         {
-            var imageUri = new Uri($"/ppt/media/rds_image{++imageCount}.png", UriKind.Relative);
-            var imagePart = package.CreatePart(imageUri, "image/png", CompressionOption.NotCompressed);
-            using (var stream = imagePart.GetStream(FileMode.Create, FileAccess.Write)) stream.Write(png, 0, png.Length);
+            if (!imageUris.TryGetValue(png, out var imageUri))
+            {
+                imageUri = new Uri($"/ppt/media/rds_image{imageUris.Count + 1}.png", UriKind.Relative);
+                var imagePart = package.CreatePart(imageUri, "image/png", CompressionOption.NotCompressed);
+                using (var stream = imagePart.GetStream(FileMode.Create, FileAccess.Write)) stream.Write(png, 0, png.Length);
+                imageUris[png] = imageUri;
+            }
             return slidePart.CreateRelationship(PackUriHelper.GetRelativeUri(slidePart.Uri, imageUri), TargetMode.Internal, ImageRelType).Id;
         }
 

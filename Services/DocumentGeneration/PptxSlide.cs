@@ -63,7 +63,7 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         public void AddTextBox(RectangleF bounds, IEnumerable<PptxParagraph> paragraphs, bool wrap = true, string name = "TextBox")
         {
             var id = nextShapeId++;
-            shapeTree.Add(new XElement(P + "sp",
+            AddShape(bounds, new XElement(P + "sp",
                 new XElement(P + "nvSpPr",
                     new XElement(P + "cNvPr", new XAttribute("id", id), new XAttribute("name", $"{name} {id}")),
                     new XElement(P + "cNvSpPr", new XAttribute("txBox", 1)),
@@ -81,7 +81,7 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             IEnumerable<PptxParagraph> paragraphs = null, string name = "Rectangle")
         {
             var id = nextShapeId++;
-            shapeTree.Add(new XElement(P + "sp",
+            AddShape(bounds, new XElement(P + "sp",
                 new XElement(P + "nvSpPr",
                     new XElement(P + "cNvPr", new XAttribute("id", id), new XAttribute("name", $"{name} {id}")),
                     new XElement(P + "cNvSpPr"),
@@ -90,7 +90,7 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
                     Transform(bounds),
                     PresetGeometry("rect"),
                     fillColor == null ? new XElement(A + "noFill") : SolidFill(fillColor),
-                    Line(lineColor, lineWidth, dashed, arrowAtEnd: false)),
+                    Line(lineColor, lineWidth, dashed, arrowAtEnd: false, arrowAtStart: false)),
                 TextBody(paragraphs ?? new[] { new PptxParagraph() }, wrap: true, anchorCentre: true)));
         }
 
@@ -98,7 +98,7 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         public void AddEllipse(RectangleF bounds, string lineColor, double lineWidth, string name = "Oval")
         {
             var id = nextShapeId++;
-            shapeTree.Add(new XElement(P + "sp",
+            AddShape(bounds, new XElement(P + "sp",
                 new XElement(P + "nvSpPr",
                     new XElement(P + "cNvPr", new XAttribute("id", id), new XAttribute("name", $"{name} {id}")),
                     new XElement(P + "cNvSpPr"),
@@ -107,35 +107,136 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
                     Transform(bounds),
                     PresetGeometry("ellipse"),
                     new XElement(A + "noFill"),
-                    Line(lineColor, lineWidth, dashed: false, arrowAtEnd: false)),
+                    Line(lineColor, lineWidth, dashed: false, arrowAtEnd: false, arrowAtStart: false)),
                 TextBody(new[] { new PptxParagraph() }, wrap: true, anchorCentre: true)));
         }
 
         /// <param name="arrowAtEnd"> Draws a triangular arrow head at the end point </param>
-        public void AddLine(PointF start, PointF end, string color, double width, bool arrowAtEnd = false, string name = "Straight Connector")
+        /// <param name="arrowAtStart"> Draws one at the start point too, e.g. for a dimension </param>
+        /// <param name="startConnection">
+        /// A shape and connection site to glue the start to, so it follows when that shape is moved in PowerPoint. A line's site 0 is its start and site 1 its end.
+        /// The start should already be on the site, as PowerPoint only moves it there once the shape is moved
+        /// </param>
+        /// <returns> The line's shape id, e.g. for gluing other lines to it </returns>
+        public int AddLine(PointF start, PointF end, string color, double width, bool arrowAtEnd = false, string name = "Straight Connector",
+            bool arrowAtStart = false, (int Shape, int Site)? startConnection = null, (int Shape, int Site)? endConnection = null)
         {
             var id = nextShapeId++;
             var bounds = RectangleF.FromLTRB(Math.Min(start.X, end.X), Math.Min(start.Y, end.Y), Math.Max(start.X, end.X), Math.Max(start.Y, end.Y));
             var transform = Transform(bounds);
             if (end.X < start.X) transform.Add(new XAttribute("flipH", 1));
             if (end.Y < start.Y) transform.Add(new XAttribute("flipV", 1));
+            var connector = arrowAtEnd || arrowAtStart || startConnection != null || endConnection != null;
 
-            shapeTree.Add(new XElement(P + "cxnSp",
+            AddShape(bounds, new XElement(P + "cxnSp",
                 new XElement(P + "nvCxnSpPr",
                     new XElement(P + "cNvPr", new XAttribute("id", id), new XAttribute("name", $"{name} {id}")),
-                    new XElement(P + "cNvCxnSpPr"),
+                    new XElement(P + "cNvCxnSpPr", Connection("stCxn", startConnection), Connection("endCxn", endConnection)),
                     new XElement(P + "nvPr")),
                 new XElement(P + "spPr",
                     transform,
-                    PresetGeometry(arrowAtEnd ? "straightConnector1" : "line"),
-                    Line(color, width, dashed: false, arrowAtEnd: arrowAtEnd))));
+                    PresetGeometry(connector ? "straightConnector1" : "line"),
+                    Line(color, width, dashed: false, arrowAtEnd: arrowAtEnd, arrowAtStart: arrowAtStart))));
+            return id;
+        }
+
+        /// <summary> An arc of a circle drawn clockwise from startAngle to endAngle, e.g. marking an angle. Its ends can be dragged round it in PowerPoint </summary>
+        /// <param name="startAngle"> Degrees clockwise from the slide's right, as PowerPoint measures them </param>
+        public void AddArc(PointF centre, float radius, double startAngle, double endAngle, string color, double width, bool arrows, string name = "Arc")
+        {
+            var id = nextShapeId++;
+            var bounds = new RectangleF(centre.X - radius, centre.Y - radius, radius * 2, radius * 2);
+            AddShape(bounds, new XElement(P + "sp",
+                new XElement(P + "nvSpPr",
+                    new XElement(P + "cNvPr", new XAttribute("id", id), new XAttribute("name", $"{name} {id}")),
+                    new XElement(P + "cNvSpPr"),
+                    new XElement(P + "nvPr")),
+                new XElement(P + "spPr",
+                    Transform(bounds),
+                    new XElement(A + "prstGeom", new XAttribute("prst", "arc"),
+                        new XElement(A + "avLst", Adjustment("adj1", startAngle), Adjustment("adj2", endAngle))),
+                    new XElement(A + "noFill"),
+                    Line(color, width, dashed: false, arrowAtEnd: arrows, arrowAtStart: arrows))));
+        }
+
+        /// <summary>
+        /// Shapes added until the returned scope is disposed are grouped, inside the group that was open when this was called if there is one.
+        /// An empty group isn't added
+        /// </summary>
+        public IDisposable BeginGroup(string name)
+        {
+            var id = nextShapeId++;
+            var group = new ShapeGroup(new XElement(P + "grpSp",
+                new XElement(P + "nvGrpSpPr",
+                    new XElement(P + "cNvPr", new XAttribute("id", id), new XAttribute("name", $"{name} {id}")),
+                    new XElement(P + "cNvGrpSpPr"),
+                    new XElement(P + "nvPr"))));
+            groups.Push(group);
+            return new GroupScope(this, group);
+        }
+
+        void EndGroup(ShapeGroup group)
+        {
+            if (groups.Count == 0 || groups.Peek() != group) throw new InvalidOperationException("Groups must be ended in the reverse of the order they were begun");
+            groups.Pop();
+            if (!(group.Bounds is RectangleF bounds)) return;
+
+            //The child space is the group's own space on the slide, so the shapes in it keep their positions
+            var transform = Transform(bounds);
+            transform.Add(new XElement(A + "chOff", new XAttribute("x", Emu(bounds.X)), new XAttribute("y", Emu(bounds.Y))),
+                new XElement(A + "chExt", new XAttribute("cx", Emu(bounds.Width)), new XAttribute("cy", Emu(bounds.Height))));
+            group.Element.Element(P + "nvGrpSpPr").AddAfterSelf(new XElement(P + "grpSpPr", transform));
+            AddShape(bounds, group.Element);
+        }
+
+        /// <summary> Adds a shape to the open group, or to the slide when there's none </summary>
+        void AddShape(RectangleF bounds, XElement shape)
+        {
+            if (groups.Count == 0)
+            {
+                shapeTree.Add(shape);
+                return;
+            }
+            var group = groups.Peek();
+            group.Element.Add(shape);
+            group.Bounds = group.Bounds is RectangleF existing ? RectangleF.Union(existing, bounds) : bounds;
+        }
+
+        readonly Stack<ShapeGroup> groups = new Stack<ShapeGroup>();
+
+        sealed class ShapeGroup
+        {
+            public ShapeGroup(XElement element) { Element = element; }
+            public XElement Element { get; }
+            /// <summary> Around the shapes in it so far, or null while it's empty </summary>
+            public RectangleF? Bounds { get; set; }
+        }
+
+        sealed class GroupScope : IDisposable
+        {
+            readonly PptxSlide slide;
+            readonly ShapeGroup group;
+            bool ended;
+
+            public GroupScope(PptxSlide slide, ShapeGroup group)
+            {
+                this.slide = slide;
+                this.group = group;
+            }
+
+            public void Dispose()
+            {
+                if (ended) return;
+                ended = true;
+                slide.EndGroup(group);
+            }
         }
 
         public void AddPicture(byte[] png, RectangleF bounds, string name = "Picture")
         {
             var id = nextShapeId++;
             var relationshipId = document.AddImage(part, png);
-            shapeTree.Add(new XElement(P + "pic",
+            AddShape(bounds, new XElement(P + "pic",
                 new XElement(P + "nvPicPr",
                     new XElement(P + "cNvPr", new XAttribute("id", id), new XAttribute("name", $"{name} {id}")),
                     new XElement(P + "cNvPicPr", new XElement(A + "picLocks", new XAttribute("noChangeAspect", 1))),
@@ -172,14 +273,25 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
 
         static XElement PresetGeometry(string preset) => new XElement(A + "prstGeom", new XAttribute("prst", preset), new XElement(A + "avLst"));
 
+        /// <summary> An angle adjustment of a preset shape, e.g. where an arc starts </summary>
+        static XElement Adjustment(string name, double degrees)
+        {
+            var normalised = (degrees % 360 + 360) % 360;
+            return new XElement(A + "gd", new XAttribute("name", name), new XAttribute("fmla", $"val {(long)Math.Round(normalised * 60000)}"));
+        }
+
+        static XElement Connection(string elementName, (int Shape, int Site)? connection) =>
+            connection.HasValue ? new XElement(A + elementName, new XAttribute("id", connection.Value.Shape), new XAttribute("idx", connection.Value.Site)) : null;
+
         static XElement SolidFill(string color) => new XElement(A + "solidFill", new XElement(A + "srgbClr", new XAttribute("val", color)));
 
-        static XElement Line(string color, double width, bool dashed, bool arrowAtEnd)
+        static XElement Line(string color, double width, bool dashed, bool arrowAtEnd, bool arrowAtStart)
         {
             if (color == null) return new XElement(A + "ln", new XElement(A + "noFill"));
             return new XElement(A + "ln", new XAttribute("w", (long)Math.Round(width * EmuPerPoint)),
                 SolidFill(color),
                 dashed ? new XElement(A + "prstDash", new XAttribute("val", "dash")) : null,
+                arrowAtStart ? new XElement(A + "headEnd", new XAttribute("type", "triangle")) : null,
                 arrowAtEnd ? new XElement(A + "tailEnd", new XAttribute("type", "triangle")) : null);
         }
 

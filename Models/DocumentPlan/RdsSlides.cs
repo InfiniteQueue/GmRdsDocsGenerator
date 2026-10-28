@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -111,6 +112,61 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             yield return PreviewScreenshot(ToolChangerIso, ToolChangerRegion);
             if (Eoat != null) yield return PreviewScreenshot(Eoat, EoatRegion);
             foreach (var element in PreviewCommentsBox(Comments)) yield return element;
+        }
+    }
+
+    /// <summary>
+    /// Two copies of a plan view of the robot and its cap changer above two copies of a front view, framed on the riser and cap changer.
+    /// The slide doesn't measure the cap changer's setup: template angles and dimensions are drawn where the example documents have them,
+    /// for the user to line up and fill in. Each picture is grouped with its templates, so they move together
+    /// </summary>
+    internal class CapChangerSetupSlide : SlidePlan
+    {
+        //Room is left to the right of and below the pictures for the templates that reach past them
+        static readonly RectangleF PlanAnglesRegion = Region(0.15f, 1.15f, 4.10f, 4.40f);
+        static readonly RectangleF PlanDimensionsRegion = Region(5.15f, 1.15f, 9.10f, 4.40f);
+        static readonly RectangleF FrontHeightRegion = Region(0.15f, 4.50f, 4.10f, 7.15f);
+        static readonly RectangleF FrontDistanceRegion = Region(5.15f, 4.50f, 9.10f, 7.15f);
+
+        public CapChangerSetupSlide(ViewStateManager viewStates) : base("Cap Changer Setup", "Cap Changer Setup")
+        {
+            Plan = AddScreenshot("Cap Changer Plan", NewSetup<ViewSetupCapChangerPlan>(viewStates));
+            Front = AddScreenshot("Cap Changer Front", NewSetup<ViewSetupCapChangerFront>(viewStates));
+        }
+
+        public ScreenshotPlan Plan { get; }
+        public ScreenshotPlan Front { get; }
+
+        /// <summary> Each copy of a screenshot, where it goes and the templates drawn over it </summary>
+        IEnumerable<(ScreenshotPlan Screenshot, RectangleF Region, Func<RectangleF, CapChangerTemplates> Templates)> Copies()
+        {
+            yield return (Plan, PlanAnglesRegion, CapChangerPlanAngles);
+            yield return (Plan, PlanDimensionsRegion, CapChangerPlanDimensions);
+            yield return (Front, FrontHeightRegion, CapChangerFrontHeight);
+            yield return (Front, FrontDistanceRegion, CapChangerFrontDistance);
+        }
+
+        public override void Compose(PptxSlide slide)
+        {
+            AddTitle(slide, Title);
+            foreach (var copy in Copies())
+            {
+                using (slide.BeginGroup(copy.Screenshot.Name))
+                {
+                    if (PlaceScreenshot(slide, copy.Screenshot, copy.Region) is RectangleF picture) AddCapChangerTemplates(slide, copy.Templates(picture));
+                }
+            }
+        }
+
+        public override IEnumerable<SlidePreviewElement> PreviewElements()
+        {
+            yield return PreviewTitle(Title);
+            foreach (var copy in Copies())
+            {
+                yield return PreviewScreenshot(copy.Screenshot, copy.Region);
+                if (!(PictureBounds(copy.Screenshot, copy.Region) is RectangleF picture)) continue;
+                foreach (var element in PreviewCapChangerTemplates(copy.Templates(picture))) yield return element;
+            }
         }
     }
 

@@ -255,6 +255,7 @@
     <Compile Include="Statics\ViewerStatics.cs" />
     <Compile Include="Services\ViewSetup\ViewSetupUserFrame.cs" />
     <Compile Include="Services\ViewSetup\ViewSetupHardStops.cs" />
+    <Compile Include="Services\ViewSetup\ViewSetupCapChanger.cs" />
     <EmbeddedResource Include="Properties\Resources.resx">
       <Generator>ResXFileCodeGenerator</Generator>
       <LastGenOutput>Resources.Designer.cs</LastGenOutput>
