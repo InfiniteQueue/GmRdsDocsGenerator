@@ -134,6 +134,19 @@
             </StackPanel>
         </DataTemplate>
 
+        <DataTemplate DataType="{x:Type Plan:HardStopsInfo}">
+            <StackPanel Margin="4" Grid.IsSharedSizeScope="True" HorizontalAlignment="Left">
+                <TextBlock Margin="2" TextWrapping="Wrap" MaxWidth="500" HorizontalAlignment="Left"
+                           Text="The J1 hard stops from the J1 Hard Stop calculator, in degrees. These aren't read from the study. A red line is drawn out from the J1 axis at each angle, positive anticlockwise from the robot's front seen from above, labelled without its sign."/>
+                <DataEntryControls:FieldEntry Title="J1 min hard stop:" Value="{Binding MinAngle, Mode=TwoWay}"/>
+                <DataEntryControls:FieldEntry Title="J1 max hard stop:" Value="{Binding MaxAngle, Mode=TwoWay}"/>
+                <TextBlock Margin="6,6,6,2" TextWrapping="Wrap" Text="{Binding AnglesText}"/>
+                <TextBlock Margin="6,2" TextWrapping="Wrap" Text="{Binding AxisLocation, StringFormat=J1 axis on the screenshot: {0}}"/>
+                <TextBlock Margin="6,2" TextWrapping="Wrap" Foreground="Gray" MaxWidth="500" HorizontalAlignment="Left"
+                           Text="Paste the screenshot of the J1 Hard Stop calculator into the dashed box at the top left of the slide after exporting."/>
+            </StackPanel>
+        </DataTemplate>
+
         <DataTemplate DataType="{x:Type Plan:SlidesOverview}">
             <StackPanel Margin="4">
                 <TextBlock Margin="2" TextWrapping="Wrap" Text="Slides in the document. Untick any to leave out before taking the screenshots, as only the ticked slides' screenshots are taken. The list follows the categories, and the DCS slides start ticked when the robot uses DCS. Unticked slides' tabs are disabled."/>
@@ -271,7 +284,7 @@
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type Plan:ArrowPreview}">
-            <DisplayControls:SlideArrow StartsAtLeft="{Binding StartsAtLeft}" StartsAtTop="{Binding StartsAtTop}" IsHitTestVisible="False"/>
+            <DisplayControls:SlideArrow StartsAtLeft="{Binding StartsAtLeft}" StartsAtTop="{Binding StartsAtTop}" HasHead="{Binding HasHead}" Stroke="{Binding Stroke}" IsHitTestVisible="False"/>
         </DataTemplate>
     </UserControl.Resources>
 

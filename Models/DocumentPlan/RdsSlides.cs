@@ -360,6 +360,46 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         }
     }
 
+    /// <summary>
+    /// Top view of the robot at the right with a red line out from its J1 axis at each J1 hard stop angle, and a space at the top left
+    /// for the user to paste the J1 Hard Stop calculator. The angles are entered by the user rather than read from the study.
+    /// Only included by default for robots with a gun among their attachments
+    /// </summary>
+    internal class HardStopsSlide : SlidePlan
+    {
+        static readonly RectangleF CalculatorRegion = Region(0.15f, 1.12f, 6.35f, 3.65f);
+        const string CalculatorPlaceholder = "Paste the image of the J1 Hard Stop calculator here";
+        static readonly RectangleF RobotRegion = Region(6.40f, 1.12f, 9.70f, 7.40f);
+
+        public HardStopsSlide(ViewStateManager viewStates, ITxRobot robot) : base("Robot Hard Stops", "Robot Hard Stops")
+        {
+            Screenshot = AddScreenshot("Robot Top", NewSetup<ViewSetupHardStops>(viewStates));
+            HardStops = new HardStopsInfo(this, robot);
+            Screenshot.Captured += HardStops.UpdateAxes;
+        }
+
+        public ScreenshotPlan Screenshot { get; }
+        public HardStopsInfo HardStops { get; }
+
+        public override IEnumerable<IDocumentPlanTab> InfoTabs => new[] { HardStops };
+
+        public override void Compose(PptxSlide slide)
+        {
+            AddTitle(slide, Title);
+            AddPlaceholder(slide, CalculatorRegion, CalculatorPlaceholder);
+            var picture = PlaceScreenshot(slide, Screenshot, RobotRegion);
+            AddHardStopLines(slide, picture, HardStops);
+        }
+
+        public override IEnumerable<SlidePreviewElement> PreviewElements()
+        {
+            yield return PreviewTitle(Title);
+            yield return new PlaceholderPreview(CalculatorRegion, CalculatorPlaceholder);
+            yield return PreviewScreenshot(Screenshot, RobotRegion);
+            foreach (var element in PreviewHardStopLines(PictureBounds(Screenshot, RobotRegion), HardStops)) yield return element;
+        }
+    }
+
     /// <summary> A title and a space for the user to paste an image made outside Process Simulate </summary>
     internal class PlaceholderSlide : SlidePlan
     {

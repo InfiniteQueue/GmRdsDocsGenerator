@@ -81,18 +81,24 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         public EllipsePreview(RectangleF region) : base(region, null) { }
     }
 
-    /// <summary> An arrow, e.g. from a zone label to its zone. Not clickable, so it doesn't cover the screenshot it points into </summary>
+    /// <summary> An arrow, e.g. from a zone label to its zone, or a plain line. Not clickable, so it doesn't cover the screenshot it points into </summary>
     internal class ArrowPreview : SlidePreviewElement
     {
-        public ArrowPreview(PointF start, PointF end)
+        /// <param name="head"> False for a plain line, e.g. a hard stop line </param>
+        /// <param name="stroke"> A WPF colour name </param>
+        public ArrowPreview(PointF start, PointF end, bool head = true, string stroke = "Black")
             : base(RectangleF.FromLTRB(Math.Min(start.X, end.X), Math.Min(start.Y, end.Y), Math.Max(start.X, end.X), Math.Max(start.Y, end.Y)), null)
         {
             StartsAtLeft = start.X <= end.X;
             StartsAtTop = start.Y <= end.Y;
+            HasHead = head;
+            Stroke = stroke;
         }
 
         /// <summary> Which corners of the region the arrow runs between </summary>
         public bool StartsAtLeft { get; }
         public bool StartsAtTop { get; }
+        public bool HasHead { get; }
+        public string Stroke { get; }
     }
 }

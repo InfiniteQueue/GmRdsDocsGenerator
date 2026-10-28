@@ -94,6 +94,8 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
             plan.Slides.Add(new SingleScreenshotSlide("Restricted Space Envelope", "Restricted Space Envelope", "Restricted Space Envelope",
                 NewSetup<ViewSetupRestrictedSpaceEnvelope>(job.ViewStates)));
+            //Only required for robots carrying a gun, but always planned so the user can include it
+            plan.Slides.Add(new HardStopsSlide(job.ViewStates, robot) { DefaultInclude = SimObjectRetrieval.HasGunAttachment(container) });
 
             //The DCS slides are only required when DCS is used, but they're always planned so the user can include them
             var zoneLabels = ZoneLabels(categories);

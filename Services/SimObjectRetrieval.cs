@@ -104,6 +104,12 @@ namespace GmRdsDocsGenerator.Services
             }
         }
 
+        /// <summary> Whether a gun (an ITxGun, e.g. a weld or sealer gun) is one of the robot's attachments, or inside one of them </summary>
+        public static bool HasGunAttachment(ITxObjectCollection sourceRobot)
+        {
+            return GetRobotAttachments(sourceRobot).Any(x => x is ITxGun || (x as ITxObjectCollection)?.GetAllDescendants(new TxTypeFilter(typeof(ITxGun))).Count > 0);
+        }
+
         public static IEnumerable<ITxComponent> GetRobotAttachments(ITxObjectCollection sourceRobot)
         {
 

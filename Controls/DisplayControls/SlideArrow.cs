@@ -12,8 +12,16 @@ namespace GmRdsDocsGenerator.Controls.DisplayControls
         public static readonly DependencyProperty StartsAtTopProperty = DependencyProperty.Register(nameof(StartsAtTop), typeof(bool), typeof(SlideArrow),
             new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
 
+        public static readonly DependencyProperty HasHeadProperty = DependencyProperty.Register(nameof(HasHead), typeof(bool), typeof(SlideArrow),
+            new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
+        public static readonly DependencyProperty StrokeProperty = DependencyProperty.Register(nameof(Stroke), typeof(Brush), typeof(SlideArrow),
+            new FrameworkPropertyMetadata(Brushes.Black, FrameworkPropertyMetadataOptions.AffectsRender));
+
         public bool StartsAtLeft { get => (bool)GetValue(StartsAtLeftProperty); set => SetValue(StartsAtLeftProperty, value); }
         public bool StartsAtTop { get => (bool)GetValue(StartsAtTopProperty); set => SetValue(StartsAtTopProperty, value); }
+        /// <summary> False for a plain line </summary>
+        public bool HasHead { get => (bool)GetValue(HasHeadProperty); set => SetValue(HasHeadProperty, value); }
+        public Brush Stroke { get => (Brush)GetValue(StrokeProperty); set => SetValue(StrokeProperty, value); }
 
         const double Thickness = 2;
         const double HeadLength = 9;
@@ -27,9 +35,15 @@ namespace GmRdsDocsGenerator.Controls.DisplayControls
             if (direction.Length < 1) return;
             direction.Normalize();
 
+            if (!HasHead)
+            {
+                drawingContext.DrawLine(new Pen(Stroke, Thickness), start, end);
+                return;
+            }
+
             //The line stops at the base of the head so its end doesn't poke through the point
             var headBase = end - direction * Math.Min(HeadLength, (end - start).Length);
-            drawingContext.DrawLine(new Pen(Brushes.Black, Thickness), start, headBase);
+            drawingContext.DrawLine(new Pen(Stroke, Thickness), start, headBase);
 
             var across = new Vector(-direction.Y, direction.X) * HeadHalfWidth;
             var head = new StreamGeometry();
@@ -40,7 +54,7 @@ namespace GmRdsDocsGenerator.Controls.DisplayControls
                 context.LineTo(headBase - across, false, false);
             }
             head.Freeze();
-            drawingContext.DrawGeometry(Brushes.Black, null, head);
+            drawingContext.DrawGeometry(Stroke, null, head);
         }
     }
 }

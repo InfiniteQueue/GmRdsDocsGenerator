@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Drawing;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -528,6 +529,106 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         /// <summary> From the frame to the collection's centre, in mm </summary>
         public double Distance { get; }
         public string Description { get; }
+    }
+
+    #endregion
+
+    #region Hard stops
+
+    /// <summary>
+    /// The J1 hard stop angles for the Robot Hard Stops slide, entered by the user as they come from the J1 Hard Stop calculator,
+    /// and where the robot's J1 axis and base axes appear on its screenshot so a line can be drawn from the axis at each angle
+    /// </summary>
+    internal class HardStopsInfo : ObservableObject, IDocumentPlanTab
+    {
+        /// <summary> The robot's base, whose Z is the J1 axis and whose X is J1's 0° direction </summary>
+        readonly ITxLocatableObject robotBase;
+
+        public HardStopsInfo(SlidePlan slide, ITxRobot robot)
+        {
+            Slide = slide;
+            robotBase = robot as ITxLocatableObject;
+        }
+
+        public SlidePlan Slide { get; }
+        public string Name => "Hard stops";
+        public string TabHeader => $"{Slide.TabName}: {Name}";
+
+        private string _minAngle = string.Empty;
+        /// <summary> J1's negative hard stop in degrees, as typed </summary>
+        public string MinAngle { get => _minAngle; set { if (SetProperty(ref _minAngle, value)) OnPropertyChanged(nameof(AnglesText)); } }
+
+        private string _maxAngle = string.Empty;
+        /// <summary> J1's positive hard stop in degrees, as typed </summary>
+        public string MaxAngle { get => _maxAngle; set { if (SetProperty(ref _maxAngle, value)) OnPropertyChanged(nameof(AnglesText)); } }
+
+        /// <summary> Each angle that's a number, in degrees anticlockwise from the robot's base X seen from above, with its label </summary>
+        public IEnumerable<(double Angle, string Label)> Lines => new[] { MinAngle, MaxAngle }
+            .Select(ParseAngle).Where(x => x.HasValue).Select(x => (x.Value, Label(x.Value)));
+
+        public string AnglesText
+        {
+            get
+            {
+                var problems = new[] { ("J1 min", MinAngle), ("J1 max", MaxAngle) }
+                    .Where(x => !string.IsNullOrWhiteSpace(x.Item2) && ParseAngle(x.Item2) == null)
+                    .Select(x => $"{x.Item1} isn't a number, so it has no line");
+                var lines = Lines.Select(x => $"{x.Angle:0.###}°").ToList();
+                return string.Join(". ", (lines.Count == 0 ? new[] { "No lines drawn yet" } : new[] { $"Lines drawn at {string.Join(" and ", lines)}" }).Concat(problems));
+            }
+        }
+
+        /// <summary> In degrees, ignoring a degree sign, in either the invariant or the user's culture. Null when it isn't a number </summary>
+        static double? ParseAngle(string text)
+        {
+            var trimmed = (text ?? string.Empty).Trim().TrimEnd('°').Trim();
+            if (double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out var angle)) return angle;
+            if (double.TryParse(trimmed, NumberStyles.Float, CultureInfo.CurrentCulture, out angle)) return angle;
+            return null;
+        }
+
+        /// <summary> Printed by the line without its sign, as in the example documents, as which side the line is on shows it </summary>
+        static string Label(double angle) => Math.Abs(angle).ToString("0.###", CultureInfo.InvariantCulture);
+
+        /// <summary> Length of the robot's base axes projected onto the screenshot, in mm </summary>
+        const double AxisLength = 500;
+
+        private PointF? _axisAnchor;
+        /// <summary> Where the J1 axis appears on the screenshot, as a fraction of its width and height, or null when it's off the screenshot </summary>
+        public PointF? AxisAnchor { get => _axisAnchor; private set => SetProperty(ref _axisAnchor, value); }
+
+        /// <summary> Where the tips of the robot's base X and Y axes appear on the screenshot, as fractions like AxisAnchor, giving each angle's direction on it </summary>
+        public PointF XTip { get; private set; }
+        public PointF YTip { get; private set; }
+
+        private string _axisLocation = "Located when the screenshot is taken";
+        public string AxisLocation { get => _axisLocation; private set => SetProperty(ref _axisLocation, value); }
+
+        /// <summary> Projects the robot's base, whose Z is the J1 axis, onto the screenshot just taken </summary>
+        public void UpdateAxes(ViewerCapture capture)
+        {
+            if (robotBase == null) return;
+            var location = robotBase.AbsoluteLocation;
+            var origin = location.Translation;
+            var anchor = capture.ProjectToImageFraction(origin);
+            XTip = capture.ProjectToImageFraction(origin + location.RotateAndScale(new TxVector(AxisLength, 0, 0)));
+            YTip = capture.ProjectToImageFraction(origin + location.RotateAndScale(new TxVector(0, AxisLength, 0)));
+            var onImage = anchor.X >= 0 && anchor.X <= 1 && anchor.Y >= 0 && anchor.Y <= 1;
+            AxisAnchor = onImage ? anchor : (PointF?)null;
+            AxisLocation = onImage ? $"{anchor.X:P0} across, {anchor.Y:P0} down" : "Outside the screenshot, so no lines are drawn";
+        }
+
+        /// <summary> Keeps the angles entered and where the axis was found </summary>
+        public void KeepStateFrom(IDocumentPlanTab previous)
+        {
+            if (!(previous is HardStopsInfo info)) return;
+            MinAngle = info.MinAngle;
+            MaxAngle = info.MaxAngle;
+            AxisAnchor = info.AxisAnchor;
+            XTip = info.XTip;
+            YTip = info.YTip;
+            AxisLocation = info.AxisLocation;
+        }
     }
 
     #endregion

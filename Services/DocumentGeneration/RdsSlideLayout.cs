@@ -462,6 +462,71 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
 
         #endregion
 
+        #region Hard stops
+
+        const string HardStopRed = "FF0000";
+        /// <summary> Length of each hard stop line on the slide, as in the example documents, unless it has to be shortened to keep its label on the slide </summary>
+        const float HardStopLineLength = 1.8f;
+        const float HardStopMinLineLength = 0.5f;
+        /// <summary> Where the lines and their labels have to stay, below the title </summary>
+        static readonly RectangleF HardStopArea = Region(0.05f, 1.12f, SlideWidth - 0.05f, SlideHeight - 0.05f);
+        const float HardStopLabelHeight = 0.4f;
+        const float HardStopLabelGap = 0.03f;
+
+        internal class HardStopLineLayout
+        {
+            public PointF Start, End;
+            /// <summary> The angle, just past the line's end </summary>
+            public RectangleF Label;
+            public string Text;
+        }
+
+        /// <summary> A line out from the J1 axis on the picture at each hard stop angle, or none when the axis isn't on it </summary>
+        public static List<HardStopLineLayout> LayOutHardStopLines(RectangleF? picture, HardStopsInfo info)
+        {
+            var lines = new List<HardStopLineLayout>();
+            if (!(picture is RectangleF bounds) || !(info.AxisAnchor is PointF anchor)) return lines;
+            var start = OnPicture(bounds, anchor);
+            //The base axes' directions on the slide, which the angle mixes like a rotation about J1
+            float xX = (info.XTip.X - anchor.X) * bounds.Width, xY = (info.XTip.Y - anchor.Y) * bounds.Height;
+            float yX = (info.YTip.X - anchor.X) * bounds.Width, yY = (info.YTip.Y - anchor.Y) * bounds.Height;
+            foreach (var (angle, text) in info.Lines)
+            {
+                float cos = (float)Math.Cos(angle * Math.PI / 180), sin = (float)Math.Sin(angle * Math.PI / 180);
+                float dx = cos * xX + sin * yX, dy = cos * xY + sin * yY;
+                var length = (float)Math.Sqrt(dx * dx + dy * dy);
+                if (length < 1e-4f) continue; //The camera is looking along the base's XY plane
+                dx /= length;
+                dy /= length;
+
+                var size = new SizeF(Math.Max(0.5f, text.Length * 0.13f + 0.2f), HardStopLabelHeight);
+                //Far enough past the end, along the line, for the label's box to clear it
+                var labelDistance = Math.Abs(dx) * size.Width / 2 + Math.Abs(dy) * size.Height / 2 + HardStopLabelGap;
+                var line = new HardStopLineLayout { Start = start, Text = text };
+                for (var lineLength = HardStopLineLength; ; lineLength -= 0.05f)
+                {
+                    line.End = new PointF(start.X + dx * lineLength, start.Y + dy * lineLength);
+                    var centre = new PointF(line.End.X + dx * labelDistance, line.End.Y + dy * labelDistance);
+                    line.Label = new RectangleF(centre.X - size.Width / 2, centre.Y - size.Height / 2, size.Width, size.Height);
+                    if (HardStopArea.Contains(line.Label) || lineLength <= HardStopMinLineLength) break;
+                }
+                lines.Add(line);
+            }
+            return lines;
+        }
+
+        public static void AddHardStopLines(PptxSlide slide, RectangleF? picture, HardStopsInfo info)
+        {
+            foreach (var line in LayOutHardStopLines(picture, info))
+            {
+                slide.AddLine(line.Start, line.End, HardStopRed, 2.5, name: "Hard Stop Line");
+                var paragraph = new PptxParagraph(new PptxRun(line.Text) { Size = 18, Bold = true, Color = HardStopRed }) { Alignment = PptxAlignment.Centre };
+                slide.AddTextBox(line.Label, new[] { paragraph }, wrap: false, name: "Hard Stop Angle");
+            }
+        }
+
+        #endregion
+
         #region Preview
 
         //Roughly what the Add methods above put on the slide, for the slide preview. Clicking an element opens its tab
@@ -512,6 +577,15 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             var layout = LayOutUserFrameLabel(info.LabelText, picture, info.CloseUpAnchor);
             if (layout.ArrowStart is PointF start && layout.ArrowEnd is PointF end) yield return new ArrowPreview(start, end);
             yield return new TextPreview(layout.Label, info, info.LabelText, Enumerable.Empty<string>(), boxed: false);
+        }
+
+        public static IEnumerable<SlidePreviewElement> PreviewHardStopLines(RectangleF? picture, HardStopsInfo info)
+        {
+            foreach (var line in LayOutHardStopLines(picture, info))
+            {
+                yield return new ArrowPreview(line.Start, line.End, head: false, stroke: "Red");
+                yield return new TextPreview(line.Label, info, line.Text, Enumerable.Empty<string>(), boxed: false);
+            }
         }
 
         /// <param name="syncPose"> The tab opened by clicking the graphic </param>
