@@ -225,7 +225,7 @@ namespace GmRdsDocsGenerator.Services
 
         /// <summary>
         /// The operation the robot changes its caps in: of the operations simulating the robot, those with "cap" in their name.
-        /// If several have it, those with "capch" in their name, then the one with the most direct descendants, then the first. Null if none is left
+        /// If several have it, those with "capch" in their name if any do, then the one with the most direct descendants, then the first. Null if none has "cap"
         /// </summary>
         public static ITxOperation GetCapChangerOperation(ITxRobot robot)
         {
@@ -234,7 +234,8 @@ namespace GmRdsDocsGenerator.Services
                 .Where(x => x.SimulatedObjects?.OfType<ITxObject>().Contains(robot) == true)
                 .Where(x => x.Name.IndexOf("cap", StringComparison.OrdinalIgnoreCase) >= 0)
                 .ToList();
-            if (operations.Count > 1) operations = operations.Where(x => x.Name.IndexOf("capch", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            var capChangeOperations = operations.Where(x => x.Name.IndexOf("capch", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            if (capChangeOperations.Count > 0) operations = capChangeOperations;
 
             //OrderByDescending is stable, so the first is taken when several have as many
             return operations.OrderByDescending(x => (x as ITxObjectCollection)?.GetDirectDescendants(new TxNoTypeFilter()).Count ?? 0).FirstOrDefault();
