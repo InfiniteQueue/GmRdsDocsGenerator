@@ -21,7 +21,16 @@ namespace GmRdsDocsGenerator.Services
 
             IEnumerable<ITxDevice> devices = allAttachments.OfType<ITxDevice>();
 
-            return devices.Where(x => StepUpParents(x).Any(y => y == robotGroup) && StepUpParents(x).Any(y => y == equipment) == false);
+            var withoutAdapters = devices.Where(x =>
+            !(x is ITxStorable storable &&
+            (storable.StorageObject as TxLibraryStorage)?.FullPath.ToLower().Contains("\\adapter") == true)
+            );
+
+            var withinRobotGroup = withoutAdapters.Where(x => StepUpParents(x).Any(y => y == robotGroup));
+
+            var notInRobotEquipment = withinRobotGroup.Where(x => StepUpParents(x).Any(y => y == equipment) == false);
+
+            return notInRobotEquipment;
         }
 
         /// <summary> The first parent of the robot that is a PmEquipmentInstance, or null if there is none </summary>
