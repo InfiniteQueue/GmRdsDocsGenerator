@@ -49,6 +49,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             ((ITxDisplayableObject)toolchanger).Display();
             ((ITxDisplayableObject)toolchanger).RestoreColor();
 
+            HideUnwantedParts();
             ZoomToFitWithMargin(viewer);
             //The screenshot is cropped to the bracket's sweep and its border, so fill the view with them to get the most detail
             if (BracketReach(toolchanger) is Func<TxVector, double> reach) ZoomToFitShape(viewer, toolchanger.AbsoluteLocation.Translation, reach, BracketBorder);
@@ -61,7 +62,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             disp.RestoreColor();
             foreach (var eoat in viewStateRegistry.Categories[ObjCategories.MainEOAT]) ((ITxDisplayableObject)eoat).Blank();
 
-            BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
             BlankAll(viewStateRegistry.Categories[ObjCategories.MainEOATToolChangers]);
             HideCables();
 

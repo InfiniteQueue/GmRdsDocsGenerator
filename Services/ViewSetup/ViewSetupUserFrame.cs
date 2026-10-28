@@ -30,6 +30,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 DisplayAll(new[] { collection });
                 viewStateRegistry.Categories.RestoreOriginalColorsAround(collection);
             }
+            //Before the view direction is chosen and the camera zoomed, so frames inside the tooling aren't picked or framed
+            HideUnwantedParts();
             FeatureLineShadedView();
         }
 

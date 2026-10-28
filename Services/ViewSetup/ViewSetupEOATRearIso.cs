@@ -31,7 +31,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             DisplayAll(allEoat.Except(otherEoat)); //Zoomed to fit below, so only the displayed EOAT are framed
 
 
-            BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
             HideUnwantedParts();
             ZoomToFitWithMargin(viewer);
 
@@ -44,7 +43,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 ObjCategories.MainRisers, ObjCategories.MainEOAT, ObjCategories.MainEOATToolChangers);
             disp.RestoreColor();
 
-            BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
             HideCables();
 
             RecolorCategory(ObjCategories.MainRisers);

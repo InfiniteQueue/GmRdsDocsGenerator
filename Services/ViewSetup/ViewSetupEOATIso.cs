@@ -42,7 +42,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 ObjCategories.MainRisers, ObjCategories.MainEOAT, ObjCategories.MainEOATToolChangers);
             disp.RestoreColor();
 
-            BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
             HideCables();
 
             HideUnwantedParts();

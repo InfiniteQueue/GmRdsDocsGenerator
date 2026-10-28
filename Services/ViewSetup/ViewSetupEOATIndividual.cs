@@ -34,7 +34,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             var eoat = allEoat[EOATIndex];
             ((ITxDisplayableObject)eoat).Display();
 
-            BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
             HideCables();
             HideUnwantedParts();
             ZoomToFitWithMargin(viewer);
@@ -50,7 +49,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             disp.RestoreColor();
 
 
-            BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
             HideCables();
 
             RecolorCategory(ObjCategories.MainRisers);

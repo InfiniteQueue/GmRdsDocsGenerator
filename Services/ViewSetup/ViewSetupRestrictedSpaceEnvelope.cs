@@ -28,6 +28,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             DisplayAll(viewStateRegistry.Categories[ObjCategories.RestrictedVolume]);
 
+            HideUnwantedParts();
             ZoomToFitWithMargin(viewer);
 
             DisplayCategories(ObjCategories.Tooling, ObjCategories.OtherRobotsContainers, ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot,

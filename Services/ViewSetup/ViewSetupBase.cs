@@ -38,7 +38,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         protected static void DisplayAll(IEnumerable<ITxObject> objects)
         {
             foreach (var dispObject in objects.OfType<ITxDisplayableObject>()) dispObject.Display();
-            BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
         }
         protected static void BlankAll(IEnumerable<ITxObject> objects)
         {
@@ -53,14 +52,19 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             PerformSetup();
             //Displaying a container displays everything inside it again, so this is repeated once the view's objects are all displayed
             HideUnwantedParts();
+            ShowFrames();
         }
 
+        /// <summary> Displays the frames this view shows, once every frame has been hidden by HideUnwantedParts. Most views show none </summary>
+        protected virtual void ShowFrames() { }
+
         /// <summary>
-        /// Hides what no view shows even though it's inside displayed objects: the robots' internal DCS and oversized EOAT parts.
+        /// Hides what no view shows even though it's inside displayed objects: frames, the robots' internal DCS and oversized EOAT parts.
         /// Call after displaying the robots and EOAT and before zooming to fit, so they aren't framed
         /// </summary>
         protected void HideUnwantedParts()
         {
+            BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
             BlankAll(viewStateRegistry.Categories[CategoryRegistry.ObjCategories.MainInternalDcs]);
             BlankAll(viewStateRegistry.Categories[CategoryRegistry.ObjCategories.OtherInternalDcs]);
             HideOversizedEoatParts();

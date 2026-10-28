@@ -28,6 +28,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             var toolchanger = viewStateRegistry.Categories[ObjCategories.MainRobotToolChanger].FirstOrDefault();
             ((ITxDisplayableObject)toolchanger).Display();
 
+            HideUnwantedParts();
             ZoomToFitWithMargin(viewer);
 
 
@@ -37,7 +38,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             disp.RestoreColor();
             foreach (var eoat in viewStateRegistry.Categories[ObjCategories.MainEOAT]) ((ITxDisplayableObject)eoat).Blank();
 
-            BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
             BlankAll(viewStateRegistry.Categories[ObjCategories.MainEOATToolChangers]);
             HideCables();
 
