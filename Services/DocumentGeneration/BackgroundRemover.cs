@@ -8,10 +8,9 @@ using System.Runtime.InteropServices;
 namespace GmRdsDocsGenerator.Services.DocumentGeneration
 {
     /// <summary>
-    /// Makes the graphic viewer's background transparent.
-    /// The background is modelled as a bilinear gradient fitted to the image border, which covers a plain (e.g. white) background
-    /// as well as Process Simulate's four corner gradient. Background pixels are found by flood filling inwards from the border,
-    /// so object faces that happen to match the background colour are kept as long as they're enclosed by edges
+    /// Makes the graphic viewer's background transparent. The viewer is assumed to have a solid background colour, taken as the most common colour
+    /// on the image border. Background pixels are found by flood filling inwards from the border, so object faces that happen to match the background colour
+    /// are kept as long as they're enclosed by edges
     /// </summary>
     internal static class BackgroundRemover
     {
@@ -30,12 +29,12 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             int width = source.Width, height = source.Height;
             var pixels = ReadPixels(source);
 
-            var model = FitBackground(pixels, width, height);
-            var difference = DifferenceFromModel(pixels, model, width, height);
+            var background = BackgroundColor(pixels, width, height);
+            var difference = DifferenceFromBackground(pixels, background);
 
             var isBackground = FloodFillFromBorder(difference, width, height);
             MarkEnclosedBackground(isBackground, difference, width, height);
-            ApplyAlpha(pixels, isBackground, difference, model, width, height);
+            ApplyAlpha(pixels, isBackground, difference, background, width);
 
             cropRect = ContentBounds(pixels, width, height);
             using (var full = WritePixels(pixels, width, height))
@@ -49,156 +48,50 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         {
             int width = source.Width, height = source.Height;
             var pixels = ReadPixels(source);
-            var difference = DifferenceFromModel(pixels, FitBackground(pixels, width, height), width, height);
+            var difference = DifferenceFromBackground(pixels, BackgroundColor(pixels, width, height));
             //Gaps inside objects can't change the outer bounds, so only background connected to the border matters
             var isBackground = FloodFillFromBorder(difference, width, height);
             return Bounds(width, height, index => !isBackground[index]);
         }
 
-        static byte[] DifferenceFromModel(int[] pixels, BackgroundModel model, int width, int height)
+        static byte[] DifferenceFromBackground(int[] pixels, int background)
         {
             var difference = new byte[pixels.Length];
-            for (int y = 0; y < height; y++)
-            {
-                for (int x = 0; x < width; x++)
-                {
-                    difference[y * width + x] = (byte)Math.Min(255, ColorDifference(pixels[y * width + x], model.At(x, y, width, height)));
-                }
-            }
+            for (int index = 0; index < pixels.Length; index++) difference[index] = (byte)Math.Min(255, ColorDifference(pixels[index], background));
             return difference;
         }
 
-        #region Background model
-
-        /// <summary> Per channel bilinear gradient: value = c0 + c1*u + c2*v + c3*u*v, where u and v run from 0 to 1 across the image </summary>
-        internal class BackgroundModel
-        {
-            public double[][] Coefficients = new double[3][]; //Red, green, blue
-
-            public int At(int x, int y, int width, int height)
-            {
-                double u = width > 1 ? (double)x / (width - 1) : 0, v = height > 1 ? (double)y / (height - 1) : 0;
-                int r = Evaluate(Coefficients[0], u, v), g = Evaluate(Coefficients[1], u, v), b = Evaluate(Coefficients[2], u, v);
-                return (255 << 24) | (r << 16) | (g << 8) | b;
-            }
-
-            static int Evaluate(double[] c, double u, double v)
-            {
-                var value = c[0] + c[1] * u + c[2] * v + c[3] * u * v;
-                return (int)Math.Max(0, Math.Min(255, Math.Round(value)));
-            }
-        }
+        /// <summary> Share of the border one colour has to cover to be taken as the background without help from earlier captures </summary>
+        const double ClearBackgroundShare = 0.5;
+        /// <summary> The background colour from the last capture where it was clear, e.g. a view zoomed to fit with margins </summary>
+        static int? knownBackground;
 
         /// <summary>
-        /// Fits the background to the border pixels. Objects often cross the border (e.g. fencing displayed after zooming to fit),
-        /// so candidate models are built from one random pixel per side and the one matching the most border pixels is refined
+        /// The most common colour on the image border. In a close-up the tooling can cover more of the border than the background does,
+        /// so when no colour clearly dominates, the background found in an earlier capture is used instead
         /// </summary>
-        static BackgroundModel FitBackground(int[] pixels, int width, int height)
+        static int BackgroundColor(int[] pixels, int width, int height)
         {
-            var top = new List<Point>(); var bottom = new List<Point>(); var left = new List<Point>(); var right = new List<Point>();
-            for (int x = 0; x < width; x++) { top.Add(new Point(x, 0)); bottom.Add(new Point(x, height - 1)); }
-            for (int y = 1; y < height - 1; y++) { left.Add(new Point(0, y)); right.Add(new Point(width - 1, y)); }
-            var border = new List<Point>(top); border.AddRange(bottom); border.AddRange(left); border.AddRange(right);
-
-            var random = new Random(1); //Seeded so the same image always gives the same result
-            BackgroundModel best = null;
-            int bestCount = -1;
-            for (int attempt = 0; attempt < 200; attempt++)
+            var counts = new Dictionary<int, int>();
+            void Count(int index)
             {
-                var samples = new[] { top, bottom, left, right }.Select(side => side[random.Next(side.Count)]).ToList();
-                var candidate = SolveLeastSquares(pixels, samples, width, height);
-                if (candidate == null) continue;
-
-                int count = CountInliers(pixels, border, candidate, width, height, Tolerance, out _);
-                if (count > bestCount) { best = candidate; bestCount = count; }
+                var color = pixels[index] | unchecked((int)0xFF000000);
+                counts.TryGetValue(color, out var count);
+                counts[color] = count + 1;
             }
 
-            if (best == null) return Uniform(pixels[0]);
+            for (int x = 0; x < width; x++) { Count(x); Count((height - 1) * width + x); }
+            for (int y = 1; y < height - 1; y++) { Count(y * width); Count(y * width + width - 1); }
 
-            //Refine on everything the best candidate explains, so the gradient isn't biased by the four sampled pixels
-            CountInliers(pixels, border, best, width, height, Tolerance, out var inliers);
-            return SolveLeastSquares(pixels, inliers, width, height) ?? best;
+            int best = pixels[0], bestCount = 0;
+            foreach (var pair in counts)
+            {
+                if (pair.Value > bestCount) { best = pair.Key; bestCount = pair.Value; }
+            }
+
+            if (bestCount >= ClearBackgroundShare * counts.Values.Sum()) knownBackground = best;
+            return knownBackground ?? best;
         }
-
-        static int CountInliers(int[] pixels, List<Point> points, BackgroundModel model, int width, int height, int tolerance, out List<Point> inliers)
-        {
-            inliers = new List<Point>();
-            foreach (var p in points)
-            {
-                if (ColorDifference(pixels[p.Y * width + p.X], model.At(p.X, p.Y, width, height)) <= tolerance) inliers.Add(p);
-            }
-            return inliers.Count;
-        }
-
-        static BackgroundModel Uniform(int color)
-        {
-            var model = new BackgroundModel();
-            for (int channel = 0; channel < 3; channel++) model.Coefficients[channel] = new double[] { Channel(color, channel), 0, 0, 0 };
-            return model;
-        }
-
-        /// <summary> Least squares fit of the bilinear model through the given pixels, or null if they don't constrain all four terms </summary>
-        static BackgroundModel SolveLeastSquares(int[] pixels, IList<Point> points, int width, int height)
-        {
-            if (points.Count < 4) return null;
-
-            var normal = new double[4, 4];
-            var rhs = new double[3, 4];
-            foreach (var p in points)
-            {
-                double u = width > 1 ? (double)p.X / (width - 1) : 0, v = height > 1 ? (double)p.Y / (height - 1) : 0;
-                var basis = new[] { 1, u, v, u * v };
-                var color = pixels[p.Y * width + p.X];
-                for (int i = 0; i < 4; i++)
-                {
-                    for (int j = 0; j < 4; j++) normal[i, j] += basis[i] * basis[j];
-                    for (int channel = 0; channel < 3; channel++) rhs[channel, i] += basis[i] * Channel(color, channel);
-                }
-            }
-
-            var model = new BackgroundModel();
-            for (int channel = 0; channel < 3; channel++)
-            {
-                var solution = Solve4x4(normal, new[] { rhs[channel, 0], rhs[channel, 1], rhs[channel, 2], rhs[channel, 3] });
-                if (solution == null) return null;
-                model.Coefficients[channel] = solution;
-            }
-            return model;
-        }
-
-        /// <summary> Gaussian elimination with partial pivoting. Returns null for a singular system </summary>
-        static double[] Solve4x4(double[,] matrix, double[] vector)
-        {
-            var a = (double[,])matrix.Clone();
-            var b = (double[])vector.Clone();
-            for (int col = 0; col < 4; col++)
-            {
-                int pivot = col;
-                for (int row = col + 1; row < 4; row++) if (Math.Abs(a[row, col]) > Math.Abs(a[pivot, col])) pivot = row;
-                if (Math.Abs(a[pivot, col]) < 1e-9) return null;
-                if (pivot != col)
-                {
-                    for (int k = 0; k < 4; k++) { var t = a[col, k]; a[col, k] = a[pivot, k]; a[pivot, k] = t; }
-                    var tb = b[col]; b[col] = b[pivot]; b[pivot] = tb;
-                }
-                for (int row = col + 1; row < 4; row++)
-                {
-                    var factor = a[row, col] / a[col, col];
-                    for (int k = col; k < 4; k++) a[row, k] -= factor * a[col, k];
-                    b[row] -= factor * b[col];
-                }
-            }
-            var x = new double[4];
-            for (int row = 3; row >= 0; row--)
-            {
-                var sum = b[row];
-                for (int k = row + 1; k < 4; k++) sum -= a[row, k] * x[k];
-                x[row] = sum / a[row, row];
-            }
-            return x;
-        }
-
-        #endregion
 
         #region Masking
 
@@ -263,7 +156,7 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         /// Clears background pixels and fades the outline of the content, removing the background colour mixed into those pixels
         /// so no grey fringe is left around objects on a white slide
         /// </summary>
-        static void ApplyAlpha(int[] pixels, bool[] isBackground, byte[] difference, BackgroundModel model, int width, int height)
+        static void ApplyAlpha(int[] pixels, bool[] isBackground, byte[] difference, int background, int width)
         {
             for (int index = 0; index < pixels.Length; index++)
             {
@@ -271,11 +164,10 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
 
                 int x = index % width, y = index / width;
                 bool touchesBackground = (x > 0 && isBackground[index - 1]) || (x < width - 1 && isBackground[index + 1])
-                    || (y > 0 && isBackground[index - width]) || (y < height - 1 && isBackground[index + width]);
+                    || (y > 0 && isBackground[index - width]) || (index + width < pixels.Length && isBackground[index + width]);
                 if (!touchesBackground || difference[index] >= EdgeSoftness) continue;
 
                 var alpha = Math.Max(0.15, (double)(difference[index] - Tolerance) / (EdgeSoftness - Tolerance));
-                var background = model.At(x, y, width, height);
                 int argb = (int)Math.Round(alpha * 255) << 24;
                 for (int channel = 0; channel < 3; channel++)
                 {
