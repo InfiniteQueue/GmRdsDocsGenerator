@@ -227,7 +227,7 @@ namespace GmRdsDocsGenerator.Services
         /// The operation the robot changes its caps in: of the operations simulating the robot, those with "cap" in their name.
         /// If several have it, those with "capch" in their name, then the one with the most direct descendants, then the first. Null if none is left
         /// </summary>
-        public static ITxOperation GetToolchangerOperation(ITxRobot robot)
+        public static ITxOperation GetCapChangerOperation(ITxRobot robot)
         {
             var operations = TxApplication.ActiveDocument.OperationRoot.GetAllDescendants(new TxTypeFilter(typeof(ITxOperation)))
                 .OfType<ITxOperation>()
@@ -241,12 +241,12 @@ namespace GmRdsDocsGenerator.Services
         }
 
         /// <summary>
-        /// The equipment in the robot containers whose bounding box centre is closest, on average, to the locations of the robot's toolchanger operation.
+        /// The equipment in the robot containers whose bounding box centre is closest, on average, to the locations of the robot's cap changer operation.
         /// The robot's own equipment is left out. Null if there is no such operation, it has no locations, or there is no other equipment
         /// </summary>
-        public static ITxComponent GetMainToolchanger(ITxRobot robot, IEnumerable<ITxObject> robotContainers)
+        public static ITxComponent GetMainCapChanger(ITxRobot robot, IEnumerable<ITxObject> robotContainers)
         {
-            var operation = GetToolchangerOperation(robot) as ITxObjectCollection;
+            var operation = GetCapChangerOperation(robot) as ITxObjectCollection;
             var locations = operation?.GetAllDescendants(new TxTypeFilter(typeof(ITxLocatableObject)))
                 .OfType<ITxLocatableObject>()
                 .Select(x => x.AbsoluteLocation.Translation)

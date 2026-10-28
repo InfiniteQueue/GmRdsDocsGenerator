@@ -204,7 +204,7 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
             new CategoryEntry(ObjCategories.MainRisers, "Main Riser", MainRobot),
             new CategoryEntry(ObjCategories.MainRobotToolChanger, "Main Tool Changer", MainRobot),
             new CategoryEntry(ObjCategories.MainEOATToolChangers, "Main EOAT Tool Changers", MainRobot),
-            new CategoryEntry(ObjCategories.MainToolchanger, "Main Toolchanger", MainRobot),
+            new CategoryEntry(ObjCategories.MainCapChanger, "Main Cap Changer", MainRobot),
             new CategoryEntry(ObjCategories.MainProduct, "Main Product", MainRobot),
             new CategoryEntry(ObjCategories.CPCSharedZones, "CPC Shared Zones", MainRobot),
             new CategoryEntry(ObjCategories.CPCSharedZonesCSC, "CPC Shared Zones (CSC)", MainRobot),

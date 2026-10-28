@@ -98,8 +98,8 @@ namespace GmRdsDocsGenerator.Models
             OtherInternalDcs,
             MainRobotToolChanger,
             MainEOATToolChangers,
-            /// <summary> The equipment in the main robot's container nearest the locations of its toolchanger operation </summary>
-            MainToolchanger,
+            /// <summary> The equipment in the main robot's container nearest the locations of its cap changer operation </summary>
+            MainCapChanger,
             Fencing,
             MainProduct,
             OtherRobotProduct,
@@ -127,7 +127,7 @@ namespace GmRdsDocsGenerator.Models
             {ObjCategories.OtherInternalDcs, null },
             {ObjCategories.MainRobotToolChanger, GMColours.Red },
             {ObjCategories.MainEOATToolChangers, GMColours.Red },
-            {ObjCategories.MainToolchanger, GMColours.Blue },
+            {ObjCategories.MainCapChanger, GMColours.Blue },
             {ObjCategories.Fencing, GMColours.Yellow },
             {ObjCategories.MainProduct, GMColours.Blue },
             {ObjCategories.OtherRobotProduct, GMColours.Blue },
