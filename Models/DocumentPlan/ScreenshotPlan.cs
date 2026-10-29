@@ -1,5 +1,8 @@
 using System;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GmRdsDocsGenerator.Services.DocumentGeneration;
@@ -19,6 +22,30 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
         /// <summary> Takes the content of the same tab from an earlier plan, where it's still valid for this one </summary>
         void KeepStateFrom(IDocumentPlanTab previous);
+
+        /// <summary>
+        /// Whether a field the user needs to fill in is empty, which shows the tab's name in orange. Screenshots aren't fields, so never count.
+        /// Tabs whose fields can change raise PropertyChanged for it
+        /// </summary>
+        bool NeedsInput { get; }
+    }
+
+    internal static class ItemWatching
+    {
+        /// <summary>
+        /// Calls changed when the collection changes or any property of an item in it does. Items are watched weakly, as a later plan keeps
+        /// the user's edited items, which mustn't keep this plan alive. So changed must be a method of the tab, not a lambda, which would be collected
+        /// </summary>
+        public static void Watch<T>(ObservableCollection<T> items, EventHandler<PropertyChangedEventArgs> changed) where T : INotifyPropertyChanged
+        {
+            foreach (var item in items) PropertyChangedEventManager.AddHandler(item, changed, string.Empty);
+            items.CollectionChanged += (s, e) =>
+            {
+                foreach (var item in e.OldItems?.OfType<T>() ?? Enumerable.Empty<T>()) PropertyChangedEventManager.RemoveHandler(item, changed, string.Empty);
+                foreach (var item in e.NewItems?.OfType<T>() ?? Enumerable.Empty<T>()) PropertyChangedEventManager.AddHandler(item, changed, string.Empty);
+                changed(items, new PropertyChangedEventArgs(null));
+            };
+        }
     }
 
     /// <summary> One screenshot on a slide, with the view setup that produces it </summary>
@@ -35,6 +62,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         public SlidePlan Slide { get; }
         public string Name { get; }
         public string TabHeader => $"{Slide.TabName}: {Name}";
+        public bool NeedsInput => false;
 
         /// <summary> Kept for the plan's lifetime, so options changed on it (e.g. clockwise turns) apply to every retake </summary>
         public ViewSetupBase Setup { get; private set; }

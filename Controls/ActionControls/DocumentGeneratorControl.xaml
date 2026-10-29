@@ -385,7 +385,14 @@
                      SelectionChanged="Tabs_SelectionChanged">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <TextBlock Text="{Binding Name}" Margin="10,1,4,1"/>
+                        <TextBlock x:Name="name" Text="{Binding Name}" Margin="10,1,4,1"/>
+                        <DataTemplate.Triggers>
+                            <!--Orange while a field the user needs to fill in is empty. Screenshots never are-->
+                            <DataTrigger Binding="{Binding NeedsInput}" Value="True">
+                                <Setter TargetName="name" Property="Foreground" Value="DarkOrange"/>
+                                <Setter TargetName="name" Property="ToolTip" Value="Has empty fields to fill in"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
                 <ListBox.GroupStyle>

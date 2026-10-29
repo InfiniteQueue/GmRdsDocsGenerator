@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
@@ -22,11 +23,16 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         {
             Slide = slide;
             Lines = new ObservableCollection<CommentLine>(lines);
+            ItemWatching.Watch(Lines, LineChanged);
         }
 
         public SlidePlan Slide { get; }
         public string Name => "Comments";
         public string TabHeader => $"{Slide.TabName}: {Name}";
+
+        /// <summary> A line that's printed has no label or value, e.g. a part with no file name </summary>
+        public bool NeedsInput => Lines.Any(x => x.Include && (string.IsNullOrWhiteSpace(x.Label) || string.IsNullOrWhiteSpace(x.Value)));
+        void LineChanged(object sender, PropertyChangedEventArgs e) => OnPropertyChanged(nameof(NeedsInput));
 
         public ObservableCollection<CommentLine> Lines { get; }
 
@@ -88,11 +94,16 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         {
             Slide = slide;
             Labels = new ObservableCollection<ZoneLabel>(labels);
+            ItemWatching.Watch(Labels, LabelChanged);
         }
 
         public SlidePlan Slide { get; }
         public string Name => "Zone labels";
         public string TabHeader => $"{Slide.TabName}: {Name}";
+
+        /// <summary> A label that's printed has an empty line </summary>
+        public bool NeedsInput => Labels.Any(x => x.Include && (string.IsNullOrWhiteSpace(x.Title) || string.IsNullOrWhiteSpace(x.ControlText)));
+        void LabelChanged(object sender, PropertyChangedEventArgs e) => OnPropertyChanged(nameof(NeedsInput));
 
         public ObservableCollection<ZoneLabel> Labels { get; }
 
@@ -195,7 +206,9 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         public string[] SynchronizePositionOptions => new[] { "Standard", "2 Pose (+90)", "2 Pose (-90)" };
 
         private string _synchronizePosition = "Standard";
-        public string SynchronizePosition { get => _synchronizePosition; set => SetProperty(ref _synchronizePosition, value); }
+        public string SynchronizePosition { get => _synchronizePosition; set { if (SetProperty(ref _synchronizePosition, value)) OnPropertyChanged(nameof(NeedsInput)); } }
+
+        public bool NeedsInput => string.IsNullOrWhiteSpace(SynchronizePosition);
 
         private List<DcsUframeInfo> _uframes;
         /// <summary> Every DCS UFrame of the robot, by number, starting with UFrame 0 </summary>
@@ -570,14 +583,17 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         public string Subheader { get => _subheader; set => SetProperty(ref _subheader, value); }
 
         private string _stationId = string.Empty;
-        public string StationId { get => _stationId; set => SetProperty(ref _stationId, value); }
+        public string StationId { get => _stationId; set { if (SetProperty(ref _stationId, value)) OnPropertyChanged(nameof(NeedsInput)); } }
 
         private string _toolNumber = string.Empty;
-        public string ToolNumber { get => _toolNumber; set => SetProperty(ref _toolNumber, value); }
+        public string ToolNumber { get => _toolNumber; set { if (SetProperty(ref _toolNumber, value)) OnPropertyChanged(nameof(NeedsInput)); } }
 
         private string _labelText;
         /// <summary> Printed by the arrow pointing at the frame on the close-up, e.g. "User Frame 1" </summary>
-        public string LabelText { get => _labelText; set => SetProperty(ref _labelText, value); }
+        public string LabelText { get => _labelText; set { if (SetProperty(ref _labelText, value)) OnPropertyChanged(nameof(NeedsInput)); } }
+
+        /// <summary> The subheader is optional, as the title leaves out its brackets without it </summary>
+        public bool NeedsInput => string.IsNullOrWhiteSpace(StationId) || string.IsNullOrWhiteSpace(ToolNumber) || string.IsNullOrWhiteSpace(LabelText);
 
         public string TitleText => string.IsNullOrWhiteSpace(Subheader) ? "Robot User frame" : $"Robot User frame ({Subheader.Trim()})";
 
@@ -709,7 +725,16 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
         private string _jobName = string.Empty;
         /// <summary> Printed after the UFrame's number in the title, e.g. "D2UC-2" </summary>
-        public string JobName { get => _jobName; set { if (SetProperty(ref _jobName, value)) OnPropertyChanged(nameof(TitleLines)); } }
+        public string JobName
+        {
+            get => _jobName;
+            set
+            {
+                if (!SetProperty(ref _jobName, value)) return;
+                OnPropertyChanged(nameof(TitleLines));
+                OnPropertyChanged(nameof(NeedsInput));
+            }
+        }
 
         public const string Heading = "UFRAME REFERENCE";
         public string[] TitleLines => new[] { Heading, $"UFRAME {Number} {JobName?.Trim()}".TrimEnd() };
@@ -725,6 +750,9 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         public IEnumerable<UFrameReferencePoint> Points => new[] { Origin, RefX2, RefY1 };
 
         protected override string MeasuredFromText => "the UFrame";
+
+        public bool NeedsInput => string.IsNullOrWhiteSpace(JobName) || RefX2.Frame == null || RefY1.Frame == null;
+        internal void ReferenceChanged() => OnPropertyChanged(nameof(NeedsInput));
         protected override string ViewDirectionPending => "Chosen when the screenshot is taken";
 
         /// <summary> The choice for the frame, added to the choices if it wasn't among them, e.g. a frame made after the document was planned </summary>
@@ -785,6 +813,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
                 if (fixedFrame != null || !SetProperty(ref _choice, value)) return;
                 Anchor = null;
                 Location = value == null ? NotChosen : "Located when the screenshot is taken";
+                info.ReferenceChanged();
             }
         }
 
@@ -878,7 +907,10 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         {
             OnPropertyChanged(nameof(AnglesText));
             OnPropertyChanged(nameof(Preview));
+            OnPropertyChanged(nameof(NeedsInput));
         }
+
+        public bool NeedsInput => string.IsNullOrWhiteSpace(MinAngle) || string.IsNullOrWhiteSpace(MaxAngle);
 
         /// <summary>
         /// Roughly how the slide will look, shown in the tab so the lines can be checked while the angles are typed. Built afresh each time it's read,
@@ -979,19 +1011,31 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         public string TabHeader => Name;
         /// <summary> Each SlidePlan or SlideChoice, in document order </summary>
         public List<object> Items { get; }
+        public bool NeedsInput => false;
         /// <summary> Each slide keeps its own state </summary>
         public void KeepStateFrom(IDocumentPlanTab previous) { }
     }
 
     /// <summary> The values printed in every slide's header </summary>
-    internal class HeaderInfo : IDocumentPlanTab
+    internal class HeaderInfo : ObservableObject, IDocumentPlanTab
     {
-        public HeaderInfo(RdsDocumentPlan plan) { Plan = plan; }
+        public HeaderInfo(RdsDocumentPlan plan)
+        {
+            Plan = plan;
+            //Weakly, as the job's values outlive the plan
+            PropertyChangedEventManager.AddHandler(plan.MainData, ValueChanged, string.Empty);
+            plan.PropertyChanged += ValueChanged;
+        }
         public SlidePlan Slide => null;
         public string Name => "Header";
         public string TabHeader => Name;
         public RdsDocumentPlan Plan { get; }
         public MainDataModel MainData => Plan.MainData;
+
+        /// <summary> The DCS version is only needed when DCS is. The revision date and number always have a value </summary>
+        public bool NeedsInput => new[] { MainData.RobotName, MainData.RobotModel, MainData.PlantName, MainData.SupplierName, MainData.SupplierContact, MainData.SupplierPhone }
+            .Any(string.IsNullOrWhiteSpace) || (Plan.DcsRequired && string.IsNullOrWhiteSpace(MainData.DCSVersion));
+        void ValueChanged(object sender, PropertyChangedEventArgs e) => OnPropertyChanged(nameof(NeedsInput));
         /// <summary> The values belong to the job and the plan, so there's nothing to keep </summary>
         public void KeepStateFrom(IDocumentPlanTab previous) { }
     }
