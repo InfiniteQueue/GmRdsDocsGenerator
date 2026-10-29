@@ -63,6 +63,7 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
             }
             catch (Exception ex)
             {
+                MessageBox.Show($"Couldn't plan the document: \n{ex.Message} \n{ex.StackTrace}");
                 txtStatus.Text = $"Couldn't plan the document: {ex.Message}";
                 return;
             }
