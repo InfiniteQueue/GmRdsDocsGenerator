@@ -82,32 +82,36 @@ namespace GmRdsDocsGenerator.Services
 
             if (rootObject is ITxObjectCollection)
             {
-
                 foreach (ITxLocatableObject subItem in ((rootObject as ITxObjectCollection)?.GetAllDescendants(new TxNoTypeFilter()).OfType<ITxLocatableObject>()))
                 {
-                    foreach (var subChild in subItem.GetDirectAttachmentDescendants(new TxNoTypeFilter()))
+            //Return GetAllDescendants
+                    yield return subItem;
+
+                    foreach (var subAttachment in subItem.GetDirectAttachmentDescendants(new TxNoTypeFilter()).OfType<ITxLocatableObject>())
                     {
-                        yield return subChild;
+                        //Return their attachments
+                        yield return subAttachment;
+
+                        foreach (var recursiveSubitem in GetAllAttachmentDescendants(subAttachment))
+                        {
+                            //Recurse on their attachments
+                            yield return recursiveSubitem;
+                        }
                     }
                 }
             }
 
             foreach (var attachment in attachments)
             {
+                //Return attachments
                 yield return attachment;
 
                 if (attachment is ITxLocatableObject locatableAttachment)
                 {
                     foreach (var descendant in GetAllAttachmentDescendants(locatableAttachment))
                     {
+                        //Recurse on attachments
                         yield return descendant;
-                    }
-                }
-                if (attachment is ITxObjectCollection subCollection)
-                {
-                    foreach(var subChild in subCollection.GetAllDescendants(new TxNoTypeFilter()).OfType<ITxLocatableObject>()) //Non-locatable children would pass null to the recursive call
-                    {
-                        foreach (var item in GetAllAttachmentDescendants(subChild)) yield return item;
                     }
                 }
             }
@@ -190,7 +194,7 @@ namespace GmRdsDocsGenerator.Services
                 .SelectMany(x => GetAllAttachmentDescendants(x))
                 .OfType<ITxStorable>()
                 .Where(x => SimDataRetrieval.GetFilePath(x).IndexOf("TOOLCHANGERS", StringComparison.OrdinalIgnoreCase) >= 0)
-                .OfType<ITxComponent>().Distinct();
+                .OfType<ITxComponent>().Where(x => x.IsTopLevel()).Distinct();
 
             var multiFrameToolChangers = toolChangers.Where(x => ((ITxObjectCollection)x).GetDirectDescendants(new TxTypeFilter(typeof(TxFrame))).Count > 1);
 
