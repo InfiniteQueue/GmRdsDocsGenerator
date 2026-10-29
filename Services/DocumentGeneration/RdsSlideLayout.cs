@@ -472,10 +472,19 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
 
         /// <summary> The two line title at the top left, as in the example documents, rather than centred like the other slides' titles </summary>
         public static readonly RectangleF UFrameReferenceTitleBounds = new RectangleF(0.05f, 0.70f, 4.0f, 0.75f);
-        /// <summary> The screenshot, right of the title and above the comments box </summary>
-        public static readonly RectangleF UFrameReferenceRegion = Region(2.00f, 0.78f, 9.95f, 5.85f);
-        /// <summary> Where the labels have to stay, between the header and the comments box </summary>
-        static readonly RectangleF UFrameReferenceArea = Region(0.05f, 0.75f, SlideWidth - 0.05f, CommentsBox.Top - 0.05f);
+        /// <summary> Right of the title, down to the bottom of the slide, as there's no comments box </summary>
+        static readonly RectangleF UFrameReferenceBesideTitle = Region(2.00f, 0.78f, SlideWidth - 0.05f, SlideHeight - 0.05f);
+        /// <summary> Below the title, across the whole slide </summary>
+        static readonly RectangleF UFrameReferenceBelowTitle = Region(0.05f, UFrameReferenceTitleBounds.Bottom, SlideWidth - 0.05f, SlideHeight - 0.05f);
+        /// <summary> Where the labels have to stay, below the header </summary>
+        static readonly RectangleF UFrameReferenceArea = Region(0.05f, 0.75f, SlideWidth - 0.05f, SlideHeight - 0.05f);
+
+        /// <summary>
+        /// Where the screenshot goes: whichever of beside or below the title fits it larger, so below for the usual wide view and beside for a tall one.
+        /// Below, across the whole slide, when it hasn't been captured
+        /// </summary>
+        public static RectangleF UFrameReferenceRegion(ScreenshotPlan screenshot) => screenshot?.Png == null ? UFrameReferenceBelowTitle
+            : new[] { UFrameReferenceBelowTitle, UFrameReferenceBesideTitle }.OrderByDescending(x => Fit(screenshot, x).Width).First();
 
         public static void AddUFrameReferenceTitle(PptxSlide slide, IEnumerable<string> lines)
         {
@@ -518,6 +527,8 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
                 var area = UFrameReferenceArea;
                 var label = new RectangleF(Math.Max(area.Left, Math.Min(centre.X - width / 2, area.Right - width)),
                     Math.Max(area.Top, Math.Min(centre.Y - UFrameReferenceLabelHeight / 2, area.Bottom - UFrameReferenceLabelHeight)), width, UFrameReferenceLabelHeight);
+                //Below the title rather than over it, as the picture can be right under it
+                if (label.IntersectsWith(UFrameReferenceTitleBounds)) label.Y = UFrameReferenceTitleBounds.Bottom;
 
                 //The side facing the point, from where the label ended up
                 float fromX = point.X - (label.X + label.Width / 2), fromY = point.Y - (label.Y + label.Height / 2);

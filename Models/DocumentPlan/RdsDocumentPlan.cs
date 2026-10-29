@@ -129,19 +129,10 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             var tooling = categories[ObjCategories.Tooling].ToList();
             var userFrames = SimObjectRetrieval.GetUserFrames(robot);
             var allFrames = userFrames.Count > 0 ? SimObjectRetrieval.GetAllFrames() : new List<TxFrame>();
-            List<CommentLine> HemmerComments()
-            {
-                //Every EOAT, as the slide isn't for any one of them
-                var lines = new List<CommentLine>();
-                if (toolChanger != null) lines.Add(new CommentLine("ATI", PartName(toolChanger)));
-                lines.AddRange(eoatIndices.Select(i => new CommentLine("EOAT", PartName(allEoat[i]))));
-                if (riser != null) lines.Add(new CommentLine("RISER", PartName(riser)));
-                return lines;
-            }
             foreach (var (frame, number) in userFrames)
             {
                 var robotUserFrame = new UserFrameSlide(job.ViewStates, robot, frame, number, job.ToolingScan, tooling);
-                var hemmerUFrame = new HemmerUFrameSlide(job.ViewStates, robot, frame, number, job.ToolingScan, tooling, allFrames, HemmerComments());
+                var hemmerUFrame = new HemmerUFrameSlide(job.ViewStates, robot, frame, number, job.ToolingScan, tooling, allFrames);
                 plan.Slides.Add(robotUserFrame);
                 plan.Slides.Add(hemmerUFrame);
                 plan.SlideChoices.Add(new SlideChoice($"User Frame {number}", new SlideOption("Robot User frame", robotUserFrame), new SlideOption("Hemmer UFrame", hemmerUFrame)));

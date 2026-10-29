@@ -419,7 +419,8 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
     /// <summary>
     /// One of a hemming robot's user frames, offered in place of its Robot User frame slide: the tooling the frame is on, with the UFrame's origin
-    /// and the Ref X2 and Ref Y1 frames chosen by the user labelled, under a title giving the UFrame's number and the job name entered by the user
+    /// and the Ref X2 and Ref Y1 frames chosen by the user labelled, under a title giving the UFrame's number and the job name entered by the user.
+    /// It has no comments box, so the screenshot can use the rest of the slide
     /// </summary>
     internal class HemmerUFrameSlide : SlidePlan
     {
@@ -427,7 +428,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         /// <param name="toolingCollections"> The collections categorised as tooling, whose top-level components can be shown </param>
         /// <param name="frames"> The frames offered for Ref X2 and Ref Y1 </param>
         public HemmerUFrameSlide(ViewStateManager viewStates, ITxRobot robot, TxFrame frame, int number, ToolingScan toolingScan, IEnumerable<ITxObject> toolingCollections,
-            IEnumerable<TxFrame> frames, IEnumerable<CommentLine> comments)
+            IEnumerable<TxFrame> frames)
             : base(HemmerUFrameInfo.Heading, $"Hemmer UFrame {number}", $"{nameof(HemmerUFrameSlide)} {number}")
         {
             Info = new HemmerUFrameInfo(this, robot, frame, number, toolingScan, toolingCollections, frames);
@@ -435,14 +436,12 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             setup.Info = Info;
             Screenshot = AddScreenshot("UFrame Reference", setup);
             Screenshot.Captured += Info.UpdateAnchors;
-            Comments = new CommentsInfo(this, comments);
         }
 
         public ScreenshotPlan Screenshot { get; }
         public HemmerUFrameInfo Info { get; }
-        public CommentsInfo Comments { get; }
 
-        public override IEnumerable<IDocumentPlanTab> InfoTabs => new IDocumentPlanTab[] { Info, Comments };
+        public override IEnumerable<IDocumentPlanTab> InfoTabs => new IDocumentPlanTab[] { Info };
 
         /// <summary> The setup kept from the earlier plan still points at its information </summary>
         protected override void OnStateKept()
@@ -456,20 +455,19 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         {
             using (slide.BeginGroup(Screenshot.Name))
             {
-                var picture = PlaceScreenshot(slide, Screenshot, UFrameReferenceRegion);
+                var picture = PlaceScreenshot(slide, Screenshot, UFrameReferenceRegion(Screenshot));
                 AddUFrameReferences(slide, picture, Points());
             }
             //After the picture, so it's never hidden behind it
             AddUFrameReferenceTitle(slide, Info.TitleLines);
-            AddCommentsBox(slide, Comments.GetText());
         }
 
         public override IEnumerable<SlidePreviewElement> PreviewElements()
         {
-            yield return PreviewScreenshot(Screenshot, UFrameReferenceRegion);
-            foreach (var element in PreviewUFrameReferences(PictureBounds(Screenshot, UFrameReferenceRegion), Points(), Info)) yield return element;
+            var region = UFrameReferenceRegion(Screenshot);
+            yield return PreviewScreenshot(Screenshot, region);
+            foreach (var element in PreviewUFrameReferences(PictureBounds(Screenshot, region), Points(), Info)) yield return element;
             foreach (var element in PreviewUFrameReferenceTitle(Info.TitleLines)) yield return element;
-            foreach (var element in PreviewCommentsBox(Comments)) yield return element;
         }
     }
 
