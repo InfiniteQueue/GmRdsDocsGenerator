@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using GmRdsDocsGenerator.Controls.DisplayControls;
 using GmRdsDocsGenerator.Services;
 using GmRdsDocsGenerator.Services.ViewSetup;
 using GmRdsDocsGenerator.Statics;
@@ -110,7 +111,7 @@ namespace GmRdsDocsGenerator.Models
         /// <summary> Shows the display as it was before the document view was generated, with the categorised objects in their category colours </summary>
         public void LoadDocumentView()
         {
-            OriginalViewSnapshot?.LoadDisplayData();
+            LoadOriginalView();
             Categories?.ColorAllItems();
         }
 
@@ -118,9 +119,19 @@ namespace GmRdsDocsGenerator.Models
         public void RestoreOriginalViewAndDeleteSnapshot()
         {
             if (OriginalViewSnapshot == null) return;
-            OriginalViewSnapshot.LoadDisplayData();
+            LoadOriginalView();
             if (OriginalViewSnapshot.IsValid() && OriginalViewSnapshot.CanBeDeleted) OriginalViewSnapshot.Delete();
             OriginalViewSnapshot = null;
+        }
+
+        /// <summary> Shows the display as it was before the document view was generated, with a notice meanwhile as it can take a while in a large study </summary>
+        public void LoadOriginalView()
+        {
+            if (OriginalViewSnapshot == null) return;
+            using (BusyNotice.Show("Reloading the original view in Process Simulate..."))
+            {
+                OriginalViewSnapshot.LoadDisplayData();
+            }
         }
 
         /// <summary>
