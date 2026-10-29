@@ -35,12 +35,12 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             ZoomToFitWithMargin(viewer);
 
             var disp = (ITxDisplayableObject)robotEquipment;
-            DisplayCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger);
+            DisplayCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.MainProduct);
             //EOAT inside the robot container are shown along with it, so hide the others again
             BlankAll(otherEoat);
 
             RecolorCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger,
-                ObjCategories.MainRisers, ObjCategories.MainEOAT, ObjCategories.MainEOATToolChangers);
+                ObjCategories.MainRisers, ObjCategories.MainEOAT, ObjCategories.MainEOATToolChangers, ObjCategories.MainProduct);
             disp.RestoreColor();
 
             HideCables();
