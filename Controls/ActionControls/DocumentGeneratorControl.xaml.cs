@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -259,19 +260,30 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
         {
             if (Plan == null) return;
 
+            //One warning for both, so the user isn't asked twice
+            var unfilled = Plan.TabsNeedingInput;
             var missing = Plan.MissingScreenshots;
-            if (missing.Count > 0)
+            if (unfilled.Count > 0 || missing.Count > 0)
             {
-                const int listed = 15;
-                var names = string.Join(Environment.NewLine, missing.Take(listed).Select(x => "• " + x.TabHeader))
-                    + (missing.Count > listed ? $"{Environment.NewLine}…and {missing.Count - listed} more" : string.Empty);
-                var answer = MessageBox.Show(Window.GetWindow(this),
-                    $"{missing.Count} screenshot{(missing.Count == 1 ? " hasn't" : "s haven't")} been taken, so {(missing.Count == 1 ? "its slide" : "their slides")} will have a \"Screenshot missing\" placeholder in their place:"
-                    + $"{Environment.NewLine}{Environment.NewLine}{names}{Environment.NewLine}{Environment.NewLine}Export anyway?",
-                    "Screenshots missing", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
+                const int listed = 10;
+                string Names(IEnumerable<string> headers, int count) => string.Join(Environment.NewLine, headers.Take(listed).Select(x => "• " + x))
+                    + (count > listed ? $"{Environment.NewLine}…and {count - listed} more" : string.Empty);
+                var sections = new List<string>();
+                if (unfilled.Count > 0)
+                    sections.Add($"{unfilled.Count} tab{(unfilled.Count == 1 ? " has" : "s have")} empty fields, shown in orange, which will be left blank on the slides:"
+                        + Environment.NewLine + Names(unfilled.Select(x => x.TabHeader), unfilled.Count));
+                if (missing.Count > 0)
+                    sections.Add($"{missing.Count} screenshot{(missing.Count == 1 ? " hasn't" : "s haven't")} been taken, so {(missing.Count == 1 ? "its slide" : "their slides")} will have a \"Screenshot missing\" placeholder in their place:"
+                        + Environment.NewLine + Names(missing.Select(x => x.TabHeader), missing.Count));
+                sections.Add("Export anyway?");
+
+                var title = unfilled.Count == 0 ? "Screenshots missing" : missing.Count == 0 ? "Fields empty" : "Fields empty and screenshots missing";
+                var answer = MessageBox.Show(Window.GetWindow(this), string.Join(Environment.NewLine + Environment.NewLine, sections),
+                    title, MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
                 if (answer != MessageBoxResult.OK)
                 {
-                    txtStatus.Text = "Export cancelled, take the missing screenshots first";
+                    var todo = new[] { unfilled.Count > 0 ? "fill in the empty fields" : null, missing.Count > 0 ? "take the missing screenshots" : null };
+                    txtStatus.Text = $"Export cancelled, {string.Join(" and ", todo.Where(x => x != null))} first";
                     return;
                 }
             }

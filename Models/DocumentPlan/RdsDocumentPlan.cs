@@ -266,6 +266,9 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         /// <summary> Screenshots of the included slides that haven't been taken, which export as placeholders </summary>
         public List<ScreenshotPlan> MissingScreenshots => Slides.Where(x => x.Include).SelectMany(x => x.Screenshots).Where(x => x.Png == null).ToList();
 
+        /// <summary> Tabs shown in orange, of the whole document or an included slide, which export with their empty fields blank </summary>
+        public List<IDocumentPlanTab> TabsNeedingInput => Tabs.Where(x => x.NeedsInput && (x.Slide == null || x.Slide.Include)).ToList();
+
         public void Export(string path)
         {
             using (var document = PptxDocument.CreateFromTemplate(path))
