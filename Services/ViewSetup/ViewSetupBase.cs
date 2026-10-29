@@ -65,6 +65,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         protected void HideUnwantedParts()
         {
             BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))));
+            BlankAll(TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(ITxPlcSensor))));
             BlankAll(viewStateRegistry.Categories[CategoryRegistry.ObjCategories.MainInternalDcs]);
             BlankAll(viewStateRegistry.Categories[CategoryRegistry.ObjCategories.OtherInternalDcs]);
             HideOversizedEoatParts();
