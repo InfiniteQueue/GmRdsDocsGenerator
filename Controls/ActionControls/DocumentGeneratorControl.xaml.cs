@@ -259,6 +259,23 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
         {
             if (Plan == null) return;
 
+            var missing = Plan.MissingScreenshots;
+            if (missing.Count > 0)
+            {
+                const int listed = 15;
+                var names = string.Join(Environment.NewLine, missing.Take(listed).Select(x => "• " + x.TabHeader))
+                    + (missing.Count > listed ? $"{Environment.NewLine}…and {missing.Count - listed} more" : string.Empty);
+                var answer = MessageBox.Show(Window.GetWindow(this),
+                    $"{missing.Count} screenshot{(missing.Count == 1 ? " hasn't" : "s haven't")} been taken, so {(missing.Count == 1 ? "its slide" : "their slides")} will have a \"Screenshot missing\" placeholder in their place:"
+                    + $"{Environment.NewLine}{Environment.NewLine}{names}{Environment.NewLine}{Environment.NewLine}Export anyway?",
+                    "Screenshots missing", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
+                if (answer != MessageBoxResult.OK)
+                {
+                    txtStatus.Text = "Export cancelled, take the missing screenshots first";
+                    return;
+                }
+            }
+
             var dialog = new SaveFileDialog
             {
                 Filter = "PowerPoint presentation (*.pptx)|*.pptx",

@@ -272,6 +272,9 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
         #region Export
 
+        /// <summary> Screenshots of the included slides that haven't been taken, which export as placeholders </summary>
+        public List<ScreenshotPlan> MissingScreenshots => Slides.Where(x => x.Include).SelectMany(x => x.Screenshots).Where(x => x.Png == null).ToList();
+
         public void Export(string path)
         {
             using (var document = PptxDocument.CreateFromTemplate(path))
