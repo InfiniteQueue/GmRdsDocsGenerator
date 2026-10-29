@@ -16,8 +16,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
     /// </summary>
     internal abstract class ViewSetupUserFrameBase : ViewSetupBase
     {
-        /// <summary> The slide's information: the frame, the tooling shown and the view direction chosen for it. Set by UserFrameSlide </summary>
-        public UserFrameInfo Info { get; set; }
+        /// <summary> The slide's information: the frame, the tooling shown and the view direction chosen for it. Set by the slide </summary>
+        public IUserFrameView Info { get; set; }
 
         /// <summary> Height of the close-up's view around the frame, in mm </summary>
         protected const double CloseUpViewHeight = 700;
@@ -238,7 +238,10 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         }
     }
 
-    /// <summary> The whole of the tooling a user frame is on, looking the same way as the close-up so the frame is circled from the same side </summary>
+    /// <summary>
+    /// The whole of the tooling a user frame is on, looking the same way as the close-up so the frame is circled from the same side.
+    /// Also the Hemmer UFrame slide's only screenshot, which has no close-up, so it chooses the direction itself
+    /// </summary>
     internal class ViewSetupUserFrameOverview : ViewSetupUserFrameBase
     {
         protected override void PerformSetup()

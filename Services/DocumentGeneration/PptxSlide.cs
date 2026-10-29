@@ -77,7 +77,8 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
 
         /// <param name="lineColor"> RGB hex, or null for no outline </param>
         /// <param name="fillColor"> RGB hex, or null for no fill </param>
-        public void AddRectangle(RectangleF bounds, string lineColor, double lineWidth = 0.25, bool dashed = false, string fillColor = null,
+        /// <returns> The rectangle's shape id, for gluing lines to it. Its sites are 0 top, 1 left, 2 bottom and 3 right </returns>
+        public int AddRectangle(RectangleF bounds, string lineColor, double lineWidth = 0.25, bool dashed = false, string fillColor = null,
             IEnumerable<PptxParagraph> paragraphs = null, string name = "Rectangle")
         {
             var id = nextShapeId++;
@@ -92,10 +93,13 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
                     fillColor == null ? new XElement(A + "noFill") : SolidFill(fillColor),
                     Line(lineColor, lineWidth, dashed, arrowAtEnd: false, arrowAtStart: false)),
                 TextBody(paragraphs ?? new[] { new PptxParagraph() }, wrap: true, anchorCentre: true)));
+            return id;
         }
 
-        /// <summary> An unfilled ellipse outline, e.g. circling something on a picture </summary>
-        public void AddEllipse(RectangleF bounds, string lineColor, double lineWidth, string name = "Oval")
+        /// <summary> An ellipse outline, e.g. circling something on a picture, or a dot when filled </summary>
+        /// <param name="fillColor"> RGB hex, or null for no fill </param>
+        /// <returns> The ellipse's shape id, for gluing lines to it. Its sites go anticlockwise from 0 at the top, every 45° </returns>
+        public int AddEllipse(RectangleF bounds, string lineColor, double lineWidth, string name = "Oval", string fillColor = null)
         {
             var id = nextShapeId++;
             AddShape(bounds, new XElement(P + "sp",
@@ -106,9 +110,10 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
                 new XElement(P + "spPr",
                     Transform(bounds),
                     PresetGeometry("ellipse"),
-                    new XElement(A + "noFill"),
+                    fillColor == null ? new XElement(A + "noFill") : SolidFill(fillColor),
                     Line(lineColor, lineWidth, dashed: false, arrowAtEnd: false, arrowAtStart: false)),
                 TextBody(new[] { new PptxParagraph() }, wrap: true, anchorCentre: true)));
+            return id;
         }
 
         /// <param name="arrowAtEnd"> Draws a triangular arrow head at the end point </param>

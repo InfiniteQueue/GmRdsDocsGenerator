@@ -462,6 +462,109 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
 
         #endregion
 
+        #region UFrame reference
+
+        const string LeaderMagenta = "FF00FF";
+        const double LeaderWidth = 1;
+        /// <summary> How far each label's centre is from the point it labels, as in the example documents </summary>
+        const float UFrameReferenceLeaderLength = 1.3f;
+        const float UFrameReferenceLabelHeight = 0.26f;
+
+        /// <summary> The two line title at the top left, as in the example documents, rather than centred like the other slides' titles </summary>
+        public static readonly RectangleF UFrameReferenceTitleBounds = new RectangleF(0.05f, 0.70f, 4.0f, 0.75f);
+        /// <summary> The screenshot, right of the title and above the comments box </summary>
+        public static readonly RectangleF UFrameReferenceRegion = Region(2.00f, 0.78f, 9.95f, 5.85f);
+        /// <summary> Where the labels have to stay, between the header and the comments box </summary>
+        static readonly RectangleF UFrameReferenceArea = Region(0.05f, 0.75f, SlideWidth - 0.05f, CommentsBox.Top - 0.05f);
+
+        public static void AddUFrameReferenceTitle(PptxSlide slide, IEnumerable<string> lines)
+        {
+            slide.AddTextBox(UFrameReferenceTitleBounds, lines.Select(x => new PptxParagraph(new PptxRun(x) { Bold = true, Color = TitleColor })), wrap: false, name: "Title");
+        }
+
+        internal class UFrameReferenceLayout
+        {
+            public string Text;
+            public RectangleF Label;
+            /// <summary> The point labelled, where the line ends </summary>
+            public PointF Target;
+            /// <summary> The middle of the label's side facing the point, where the line starts </summary>
+            public PointF LineStart;
+            /// <summary> That side's connection site, which the line is glued to: 0 top, 1 left, 2 bottom, 3 right </summary>
+            public int Site;
+        }
+
+        /// <summary>
+        /// A label for each point on the picture, out from the middle of the points (or the picture, for a single point) so the lines spread apart
+        /// as in the example documents. Points that aren't on the picture aren't labelled
+        /// </summary>
+        public static List<UFrameReferenceLayout> LayOutUFrameReferences(RectangleF? picture, IEnumerable<(string Label, PointF? Anchor)> points)
+        {
+            var layouts = new List<UFrameReferenceLayout>();
+            if (!(picture is RectangleF bounds)) return layouts;
+            var targets = points.Where(x => x.Anchor.HasValue).Select(x => (Text: x.Label, Point: OnPicture(bounds, x.Anchor.Value))).ToList();
+            var middle = targets.Count > 1
+                ? new PointF(targets.Average(x => x.Point.X), targets.Average(x => x.Point.Y))
+                : new PointF(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
+
+            foreach (var (text, point) in targets)
+            {
+                float dx = point.X - middle.X, dy = point.Y - middle.Y;
+                var length = (float)Math.Sqrt(dx * dx + dy * dy);
+                //A point at the middle is labelled up and to the right
+                if (length < 0.05f) { dx = 1; dy = -1; length = (float)Math.Sqrt(2); }
+                var width = (text ?? string.Empty).Length * 0.08f + 0.3f;
+                var centre = new PointF(point.X + dx / length * UFrameReferenceLeaderLength, point.Y + dy / length * UFrameReferenceLeaderLength);
+                var area = UFrameReferenceArea;
+                var label = new RectangleF(Math.Max(area.Left, Math.Min(centre.X - width / 2, area.Right - width)),
+                    Math.Max(area.Top, Math.Min(centre.Y - UFrameReferenceLabelHeight / 2, area.Bottom - UFrameReferenceLabelHeight)), width, UFrameReferenceLabelHeight);
+
+                //The side facing the point, from where the label ended up
+                float fromX = point.X - (label.X + label.Width / 2), fromY = point.Y - (label.Y + label.Height / 2);
+                var layout = new UFrameReferenceLayout { Text = text, Label = label, Target = point };
+                if (Math.Abs(fromX) / label.Width >= Math.Abs(fromY) / label.Height)
+                {
+                    layout.Site = fromX < 0 ? 1 : 3;
+                    layout.LineStart = new PointF(fromX < 0 ? label.Left : label.Right, label.Y + label.Height / 2);
+                }
+                else
+                {
+                    layout.Site = fromY < 0 ? 0 : 2;
+                    layout.LineStart = new PointF(label.X + label.Width / 2, fromY < 0 ? label.Top : label.Bottom);
+                }
+                layouts.Add(layout);
+            }
+            return layouts;
+        }
+
+        const float UFrameReferenceDotRadius = 0.035f;
+
+        /// <summary>
+        /// Each label as a group with a dot on its point and a line glued between them. Either can be dragged and the line follows,
+        /// where a line glued only to the label would be dragged along whole
+        /// </summary>
+        public static void AddUFrameReferences(PptxSlide slide, RectangleF? picture, IEnumerable<(string Label, PointF? Anchor)> points)
+        {
+            foreach (var layout in LayOutUFrameReferences(picture, points))
+            {
+                using (slide.BeginGroup(layout.Text))
+                {
+                    var paragraph = new PptxParagraph(new PptxRun(layout.Text ?? string.Empty) { Size = 10, Bold = true, Font = Arial, Color = Black }) { Alignment = PptxAlignment.Centre };
+                    var label = slide.AddRectangle(layout.Label, lineColor: null, fillColor: "FFFFFF", paragraphs: new[] { paragraph }, name: "Reference Label");
+                    var target = layout.Target;
+                    var r = UFrameReferenceDotRadius;
+                    var dot = slide.AddEllipse(new RectangleF(target.X - r, target.Y - r, 2 * r, 2 * r), LeaderMagenta, LeaderWidth, "Reference Point", fillColor: LeaderMagenta);
+                    //The dot's site facing the label, of the eight every 45° round it
+                    var steps = (int)Math.Round(Math.Atan2(layout.LineStart.Y - target.Y, layout.LineStart.X - target.X) * 180 / Math.PI / 45);
+                    var site = ((6 - steps) % 8 + 8) % 8;
+                    var end = new PointF(target.X + r * (float)Math.Cos(steps * Math.PI / 4), target.Y + r * (float)Math.Sin(steps * Math.PI / 4));
+                    slide.AddLine(layout.LineStart, end, LeaderMagenta, LeaderWidth, name: "Reference Line", startConnection: (label, layout.Site), endConnection: (dot, site));
+                }
+            }
+        }
+
+        #endregion
+
         #region Hard stops
 
         const string HardStopRed = "FF0000";
@@ -754,6 +857,28 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             var layout = LayOutUserFrameLabel(info.LabelText, picture, info.CloseUpAnchor);
             if (layout.ArrowStart is PointF start && layout.ArrowEnd is PointF end) yield return new ArrowPreview(start, end);
             yield return new TextPreview(layout.Label, info, info.LabelText, Enumerable.Empty<string>(), boxed: false);
+        }
+
+        /// <summary> One line of the title each, left aligned as on the slide </summary>
+        public static IEnumerable<SlidePreviewElement> PreviewUFrameReferenceTitle(IEnumerable<string> lines)
+        {
+            var bounds = UFrameReferenceTitleBounds;
+            var list = lines.ToList();
+            var lineHeight = bounds.Height / Math.Max(1, list.Count);
+            for (int i = 0; i < list.Count; i++)
+            {
+                yield return new TitlePreview(new RectangleF(bounds.X, bounds.Y + i * lineHeight, bounds.Width, lineHeight), list[i]) { LeftAligned = true };
+            }
+        }
+
+        /// <param name="info"> The tab opened by clicking a label </param>
+        public static IEnumerable<SlidePreviewElement> PreviewUFrameReferences(RectangleF? picture, IEnumerable<(string Label, PointF? Anchor)> points, IDocumentPlanTab info)
+        {
+            foreach (var layout in LayOutUFrameReferences(picture, points))
+            {
+                yield return new ArrowPreview(layout.LineStart, layout.Target, head: false, stroke: "Magenta");
+                yield return new TextPreview(layout.Label, info, layout.Text, Enumerable.Empty<string>(), boxed: false);
+            }
         }
 
         public static IEnumerable<SlidePreviewElement> PreviewHardStopLines(RectangleF? picture, HardStopsInfo info)

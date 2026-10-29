@@ -42,6 +42,8 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     {
         public TitlePreview(RectangleF region, string text) : base(region, null) { Text = text; }
         public string Text { get; }
+        /// <summary> Most titles are centred across the slide </summary>
+        public bool LeftAligned { get; set; }
     }
 
     /// <summary> A bold heading with lines of text below it, e.g. the comments box or a zone label </summary>

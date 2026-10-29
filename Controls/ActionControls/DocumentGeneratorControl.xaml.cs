@@ -10,6 +10,7 @@ using System.Windows.Input;
 using GmRdsDocsGenerator.Models;
 using GmRdsDocsGenerator.Models.DocumentPlan;
 using Microsoft.Win32;
+using Tecnomatix.Engineering;
 
 namespace GmRdsDocsGenerator.Controls.ActionControls
 {
@@ -214,6 +215,44 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
             {
                 txtStatus.Text = $"{syncPose.TabHeader}: couldn't read the DCS UFrames: {ex.Message}";
             }
+        }
+
+        private void UseSelectedFrame_Click(object sender, RoutedEventArgs e)
+        {
+            if (!((sender as FrameworkElement)?.DataContext is UFrameReferencePoint point)) return;
+            var frame = TxApplication.ActiveSelection.GetItems().OfType<TxFrame>().FirstOrDefault();
+            if (frame == null)
+            {
+                txtStatus.Text = $"Select a frame in Process Simulate to use as {point.Label}";
+                return;
+            }
+            point.UseFrame(frame);
+            txtStatus.Text = $"{point.Label} set to {frame.Name}, retake the screenshot to label it";
+        }
+
+        private void ClearFrame_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is UFrameReferencePoint point) point.Choice = null;
+        }
+
+        private void UseSelectedTooling_Click(object sender, RoutedEventArgs e)
+        {
+            if (!((sender as FrameworkElement)?.DataContext is UserFrameInfoBase info)) return;
+            var selected = TxApplication.ActiveSelection.GetItems().OfType<ITxDisplayableObject>().FirstOrDefault() as ITxObject;
+            if (selected == null)
+            {
+                txtStatus.Text = "Select the object to show in Process Simulate";
+                return;
+            }
+            info.UseObject(selected);
+            txtStatus.Text = $"Showing {selected.Name}, retake the screenshots to show it";
+        }
+
+        private void UseNearestTooling_Click(object sender, RoutedEventArgs e)
+        {
+            if (!((sender as FrameworkElement)?.DataContext is UserFrameInfoBase info)) return;
+            info.UseNearest();
+            txtStatus.Text = $"Showing {info.ShownCollection?.Name ?? "nothing"}, the tooling nearest the frame";
         }
 
         private void Export_Click(object sender, RoutedEventArgs e)

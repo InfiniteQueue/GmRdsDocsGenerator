@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using GmRdsDocsGenerator.Models.DocumentPlan;
 using GmRdsDocsGenerator.Statics;
 using Tecnomatix.Engineering;
 using ObjCategories = GmRdsDocsGenerator.Models.CategoryRegistry.ObjCategories;
@@ -23,6 +24,7 @@ namespace GmRdsDocsGenerator.Models
         /// <summary> Objects found from the robot when the job was created, which the default categories are assigned from </summary>
         public SimObjectsModel RobotObjects { get; } = new SimObjectsModel();
         public ViewStateManager ViewStates { get; } = new ViewStateManager();
+        public ToolingScan ToolingScan { get; } = new ToolingScan();
 
         /// <summary> Raised after objects have been assigned to a category, or removed from their categories </summary>
         public event EventHandler CategoriesEdited;

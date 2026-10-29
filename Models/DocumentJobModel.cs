@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using GmRdsDocsGenerator.Models.DocumentPlan;
 using GmRdsDocsGenerator.Services;
 using Tecnomatix.Engineering;
 
@@ -33,5 +34,6 @@ namespace GmRdsDocsGenerator.Models
         public MainDataModel MainData { get; set; } = new MainDataModel();
         public SimObjectsModel SimObjects { get; set; } = new SimObjectsModel();
         public ViewStateManager ViewStates { get; set; } = new ViewStateManager();
+        public ToolingScan ToolingScan { get; } = new ToolingScan();
     }
 }

@@ -31,6 +31,9 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
         public List<SlidePlan> Slides { get; } = new List<SlidePlan>();
 
+        /// <summary> Slides of which only one can be included, e.g. the kinds of slide for each user frame </summary>
+        public List<SlideChoice> SlideChoices { get; } = new List<SlideChoice>();
+
         /// <summary> The slides overview, the header, then each slide's screenshots and information in document order </summary>
         public List<IDocumentPlanTab> Tabs { get; } = new List<IDocumentPlanTab>();
 
@@ -122,14 +125,29 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
             plan.Slides.Add(new PlaceholderSlide("L10 RV Life Estimation", "Paste the image of the L10 RV analysis summary here"));
 
-            //One slide per user frame, after the L10 slide as in the example documents
+            //One slide per user frame, after the L10 slide as in the example documents: a Robot User frame slide, or for a hemming robot a Hemmer UFrame slide
             var tooling = categories[ObjCategories.Tooling].ToList();
-            foreach (var (frame, number) in SimObjectRetrieval.GetUserFrames(robot))
+            var userFrames = SimObjectRetrieval.GetUserFrames(robot);
+            var allFrames = userFrames.Count > 0 ? SimObjectRetrieval.GetAllFrames() : new List<TxFrame>();
+            List<CommentLine> HemmerComments()
             {
-                plan.Slides.Add(new UserFrameSlide(job.ViewStates, robot, frame, number, tooling));
+                //Every EOAT, as the slide isn't for any one of them
+                var lines = new List<CommentLine>();
+                if (toolChanger != null) lines.Add(new CommentLine("ATI", PartName(toolChanger)));
+                lines.AddRange(eoatIndices.Select(i => new CommentLine("EOAT", PartName(allEoat[i]))));
+                if (riser != null) lines.Add(new CommentLine("RISER", PartName(riser)));
+                return lines;
+            }
+            foreach (var (frame, number) in userFrames)
+            {
+                var robotUserFrame = new UserFrameSlide(job.ViewStates, robot, frame, number, job.ToolingScan, tooling);
+                var hemmerUFrame = new HemmerUFrameSlide(job.ViewStates, robot, frame, number, job.ToolingScan, tooling, allFrames, HemmerComments());
+                plan.Slides.Add(robotUserFrame);
+                plan.Slides.Add(hemmerUFrame);
+                plan.SlideChoices.Add(new SlideChoice($"User Frame {number}", new SlideOption("Robot User frame", robotUserFrame), new SlideOption("Hemmer UFrame", hemmerUFrame)));
             }
 
-            plan.Tabs.Add(new SlidesOverview(plan.Slides));
+            plan.Tabs.Add(new SlidesOverview(plan.Slides, plan.SlideChoices));
             plan.Tabs.Add(new HeaderInfo(plan));
             plan.Tabs.AddRange(plan.Slides.SelectMany(x => x.Tabs));
             return plan;
@@ -145,6 +163,10 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             foreach (var slide in Slides)
             {
                 if (previous.Slides.FirstOrDefault(x => x.Key == slide.Key) is SlidePlan previousSlide) slide.KeepStateFrom(previousSlide);
+            }
+            foreach (var choice in SlideChoices)
+            {
+                if (previous.SlideChoices.FirstOrDefault(x => x.Name == choice.Name) is SlideChoice previousChoice) choice.KeepStateFrom(previousChoice);
             }
         }
 

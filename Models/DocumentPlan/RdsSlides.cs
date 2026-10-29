@@ -350,11 +350,12 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     /// </summary>
     internal class UserFrameSlide : SlidePlan
     {
+        /// <param name="toolingScan"> The job's, which measures the tooling once for all its slides </param>
         /// <param name="toolingCollections"> The collections categorised as tooling, whose direct descendants can be shown </param>
-        public UserFrameSlide(ViewStateManager viewStates, ITxRobot robot, TxFrame frame, int number, IEnumerable<ITxObject> toolingCollections)
+        public UserFrameSlide(ViewStateManager viewStates, ITxRobot robot, TxFrame frame, int number, ToolingScan toolingScan, IEnumerable<ITxObject> toolingCollections)
             : base("Robot User frame", $"User Frame {number}", $"{nameof(UserFrameSlide)} {number}")
         {
-            Info = new UserFrameInfo(this, robot, frame, number, toolingCollections);
+            Info = new UserFrameInfo(this, robot, frame, number, toolingScan, toolingCollections);
 
             //The close-up is taken first, as it chooses the view direction the overview uses
             var closeUp = NewSetup<ViewSetupUserFrameCloseUp>(viewStates);
@@ -413,6 +414,62 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
                 foreach (var element in PreviewUserFrameAxes(Info, closeUp)) yield return element;
             }
             foreach (var element in PreviewUserFrameLabel(Info, closeUp)) yield return element;
+        }
+    }
+
+    /// <summary>
+    /// One of a hemming robot's user frames, offered in place of its Robot User frame slide: the tooling the frame is on, with the UFrame's origin
+    /// and the Ref X2 and Ref Y1 frames chosen by the user labelled, under a title giving the UFrame's number and the job name entered by the user
+    /// </summary>
+    internal class HemmerUFrameSlide : SlidePlan
+    {
+        /// <param name="toolingScan"> The job's, which measures the tooling once for all its slides </param>
+        /// <param name="toolingCollections"> The collections categorised as tooling, whose direct descendants can be shown </param>
+        /// <param name="frames"> The frames offered for Ref X2 and Ref Y1 </param>
+        public HemmerUFrameSlide(ViewStateManager viewStates, ITxRobot robot, TxFrame frame, int number, ToolingScan toolingScan, IEnumerable<ITxObject> toolingCollections,
+            IEnumerable<TxFrame> frames, IEnumerable<CommentLine> comments)
+            : base(HemmerUFrameInfo.Heading, $"Hemmer UFrame {number}", $"{nameof(HemmerUFrameSlide)} {number}")
+        {
+            Info = new HemmerUFrameInfo(this, robot, frame, number, toolingScan, toolingCollections, frames);
+            var setup = NewSetup<ViewSetupUserFrameOverview>(viewStates);
+            setup.Info = Info;
+            Screenshot = AddScreenshot("UFrame Reference", setup);
+            Screenshot.Captured += Info.UpdateAnchors;
+            Comments = new CommentsInfo(this, comments);
+        }
+
+        public ScreenshotPlan Screenshot { get; }
+        public HemmerUFrameInfo Info { get; }
+        public CommentsInfo Comments { get; }
+
+        public override IEnumerable<IDocumentPlanTab> InfoTabs => new IDocumentPlanTab[] { Info, Comments };
+
+        /// <summary> The setup kept from the earlier plan still points at its information </summary>
+        protected override void OnStateKept()
+        {
+            foreach (var setup in Screenshots.Select(x => x.Setup).OfType<ViewSetupUserFrameBase>()) setup.Info = Info;
+        }
+
+        IEnumerable<(string Label, PointF? Anchor)> Points() => Info.Points.Select(x => (x.Label, x.Anchor));
+
+        public override void Compose(PptxSlide slide)
+        {
+            using (slide.BeginGroup(Screenshot.Name))
+            {
+                var picture = PlaceScreenshot(slide, Screenshot, UFrameReferenceRegion);
+                AddUFrameReferences(slide, picture, Points());
+            }
+            //After the picture, so it's never hidden behind it
+            AddUFrameReferenceTitle(slide, Info.TitleLines);
+            AddCommentsBox(slide, Comments.GetText());
+        }
+
+        public override IEnumerable<SlidePreviewElement> PreviewElements()
+        {
+            yield return PreviewScreenshot(Screenshot, UFrameReferenceRegion);
+            foreach (var element in PreviewUFrameReferences(PictureBounds(Screenshot, UFrameReferenceRegion), Points(), Info)) yield return element;
+            foreach (var element in PreviewUFrameReferenceTitle(Info.TitleLines)) yield return element;
+            foreach (var element in PreviewCommentsBox(Comments)) yield return element;
         }
     }
 

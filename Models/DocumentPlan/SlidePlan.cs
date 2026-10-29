@@ -79,4 +79,54 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         /// <summary> Roughly what Compose puts on the slide, in drawing order </summary>
         public abstract IEnumerable<SlidePreviewElement> PreviewElements();
     }
+
+    /// <summary> Alternative slides for the same thing, e.g. the kinds of slide for one user frame, of which only the chosen one can be in the document </summary>
+    internal class SlideChoice : ObservableObject
+    {
+        /// <param name="options"> The first is chosen to begin with </param>
+        public SlideChoice(string name, params SlideOption[] options)
+        {
+            Name = name;
+            Options = options.ToList();
+            _selected = Options[0];
+            Apply();
+        }
+
+        /// <summary> Shown next to the options in the slides overview, e.g. "User Frame 1" </summary>
+        public string Name { get; }
+        public List<SlideOption> Options { get; }
+
+        private bool _include = true;
+        public bool Include { get => _include; set { if (SetProperty(ref _include, value)) Apply(); } }
+
+        private SlideOption _selected;
+        public SlideOption Selected { get => _selected; set { if (value != null && SetProperty(ref _selected, value)) Apply(); } }
+
+        /// <summary> Includes the chosen slide, if any is to be included, and leaves out the others </summary>
+        void Apply()
+        {
+            foreach (var option in Options) option.Slide.Include = Include && option == Selected;
+        }
+
+        /// <summary> Keeps which slide was chosen while it's still an option, and whether it was included </summary>
+        public void KeepStateFrom(SlideChoice previous)
+        {
+            Selected = Options.FirstOrDefault(x => x.Slide.Key == previous.Selected.Slide.Key) ?? Selected;
+            Include = previous.Include;
+            Apply(); //The slides kept their own Include from the earlier plan, which may not match
+        }
+    }
+
+    internal class SlideOption
+    {
+        public SlideOption(string name, SlidePlan slide)
+        {
+            Name = name;
+            Slide = slide;
+        }
+
+        /// <summary> Shown in the slides overview's drop-down, e.g. "Hemmer UFrame" </summary>
+        public string Name { get; }
+        public SlidePlan Slide { get; }
+    }
 }

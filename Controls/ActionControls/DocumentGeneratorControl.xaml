@@ -110,6 +110,22 @@
             </StackPanel>
         </DataTemplate>
 
+        <!--The tooling a user frame slide shows, picked from the list or the selection in Process Simulate-->
+        <DataTemplate x:Key="ToolingRow" DataType="{x:Type Plan:UserFrameInfoBase}">
+            <Grid Margin="2.5">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="Header"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Label Content="Tooling shown:" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                <ComboBox Grid.Column="1" ItemsSource="{Binding ToolingChoices}" SelectedItem="{Binding SelectedTooling}" DisplayMemberPath="Description" VerticalAlignment="Center" MinWidth="300" MaxWidth="450"/>
+                <Button Grid.Column="2" Content="Use selected" Click="UseSelectedTooling_Click" VerticalAlignment="Center" ToolTip="Shows the object selected in Process Simulate instead"/>
+                <Button Grid.Column="3" Content="Use nearest" Click="UseNearestTooling_Click" VerticalAlignment="Center" ToolTip="Goes back to showing the tooling nearest the frame"/>
+            </Grid>
+        </DataTemplate>
+
         <DataTemplate DataType="{x:Type Plan:UserFrameInfo}">
             <StackPanel Margin="4" Grid.IsSharedSizeScope="True" HorizontalAlignment="Left">
                 <TextBlock Margin="2" TextWrapping="Wrap" FontWeight="Bold" Text="{Binding FrameName, StringFormat=User frame {0}}"/>
@@ -118,19 +134,55 @@
                 <DataEntryControls:FieldEntry Title="Station ID:" Value="{Binding StationId, Mode=TwoWay}"/>
                 <DataEntryControls:FieldEntry Title="Tool number:" Value="{Binding ToolNumber, Mode=TwoWay}"/>
                 <DataEntryControls:FieldEntry Title="Label:" Value="{Binding LabelText, Mode=TwoWay}"/>
-                <Grid Margin="2.5">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" SharedSizeGroup="Header"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <Label Content="Tooling shown:" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    <ComboBox Grid.Column="1" ItemsSource="{Binding ToolingChoices}" SelectedItem="{Binding SelectedTooling}" DisplayMemberPath="Description" VerticalAlignment="Center" MinWidth="200"/>
-                </Grid>
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ToolingRow}" Focusable="False"/>
                 <TextBlock Margin="6,2" TextWrapping="Wrap" Foreground="Gray" MaxWidth="500" HorizontalAlignment="Left"
-                           Text="Starts as the collection directly inside a TOOLING collection whose centre is nearest the frame. Retake both screenshots after changing it."/>
+                           Text="Starts as the collection directly inside a TOOLING collection whose centre is nearest the frame. Retake both screenshots after changing it. The tooling is measured once for the robot, the first time a user frame slide needs it, which can take several seconds."/>
                 <TextBlock Margin="6,6,6,2" TextWrapping="Wrap" Text="{Binding ViewDirectionText}"/>
                 <TextBlock Margin="6,2" TextWrapping="Wrap" Text="{Binding OverviewLocation, StringFormat=Circled on the tooling screenshot: {0}}"/>
                 <TextBlock Margin="6,2" TextWrapping="Wrap" Text="{Binding CloseUpLocation, StringFormat=Arrow on the close-up: {0}}"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <!--A reference frame on the Hemmer UFrame slide, chosen from the study's frames, nearest the UFrame first, or from the selection-->
+        <DataTemplate x:Key="ReferenceFrameRow" DataType="{x:Type Plan:UFrameReferencePoint}">
+            <StackPanel Margin="2.5">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" SharedSizeGroup="Header"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Label Content="{Binding Label}" ContentStringFormat="{}{0} frame:" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    <!--Typing a frame's name jumps to it-->
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding FrameChoices}" SelectedItem="{Binding Choice}"
+                              DisplayMemberPath="Description" TextSearch.TextPath="Description" VerticalAlignment="Center" MinWidth="300" MaxWidth="450">
+                        <ComboBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel/>
+                            </ItemsPanelTemplate>
+                        </ComboBox.ItemsPanel>
+                    </ComboBox>
+                    <Button Grid.Column="2" Content="Use selected" Click="UseSelectedFrame_Click" VerticalAlignment="Center" ToolTip="Uses the frame selected in Process Simulate"/>
+                    <Button Grid.Column="3" Content="Clear" Click="ClearFrame_Click" VerticalAlignment="Center" ToolTip="Leaves this frame unlabelled"/>
+                </Grid>
+                <TextBlock Margin="6,0,6,2" TextWrapping="Wrap" Text="{Binding Location, StringFormat=On the screenshot: {0}}"/>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type Plan:HemmerUFrameInfo}">
+            <StackPanel Margin="4" Grid.IsSharedSizeScope="True" HorizontalAlignment="Left">
+                <TextBlock Margin="2" TextWrapping="Wrap" FontWeight="Bold" Text="{Binding FrameName, StringFormat=UFrame {0}}"/>
+                <TextBlock Margin="2" TextWrapping="Wrap" MaxWidth="500" HorizontalAlignment="Left"
+                           Text="The job name follows the UFrame's number in the title. The UFrame's origin and the two reference frames are each labelled on the screenshot, with a line from the label to the frame. These aren't filled in from the study."/>
+                <DataEntryControls:FieldEntry Title="Job name:" Value="{Binding JobName, Mode=TwoWay}"/>
+                <ContentControl Content="{Binding RefX2}" ContentTemplate="{StaticResource ReferenceFrameRow}" Focusable="False"/>
+                <ContentControl Content="{Binding RefY1}" ContentTemplate="{StaticResource ReferenceFrameRow}" Focusable="False"/>
+                <TextBlock Margin="6,2" TextWrapping="Wrap" Text="{Binding Origin.Location, StringFormat=UFrame origin on the screenshot: {0}}"/>
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ToolingRow}" Focusable="False"/>
+                <TextBlock Margin="6,2" TextWrapping="Wrap" Foreground="Gray" MaxWidth="500" HorizontalAlignment="Left"
+                           Text="Starts as the collection directly inside a TOOLING collection whose centre is nearest the UFrame and the reference frames on average, and follows the reference frames until another is chosen. Retake the screenshot after changing either. The tooling is measured once for the robot, the first time a user frame slide needs it, which can take several seconds."/>
+                <TextBlock Margin="6,6,6,2" TextWrapping="Wrap" Text="{Binding ViewDirectionText}"/>
             </StackPanel>
         </DataTemplate>
 
@@ -168,13 +220,19 @@
 
         <DataTemplate DataType="{x:Type Plan:SlidesOverview}">
             <StackPanel Margin="4">
-                <TextBlock Margin="2" TextWrapping="Wrap" Text="Slides in the document. Untick any to leave out before taking the screenshots, as only the ticked slides' screenshots are taken. The list follows the categories, and the DCS slides start ticked when the robot uses DCS. Unticked slides' tabs are disabled."/>
-                <ItemsControl ItemsSource="{Binding Slides}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
+                <TextBlock Margin="2" TextWrapping="Wrap" Text="Slides in the document. Untick any to leave out before taking the screenshots, as only the ticked slides' screenshots are taken. The list follows the categories, and the DCS slides start ticked when the robot uses DCS. Unticked slides' tabs are disabled. Each user frame has one slide, of the kind chosen from its drop-down."/>
+                <ItemsControl ItemsSource="{Binding Items}">
+                    <ItemsControl.Resources>
+                        <DataTemplate DataType="{x:Type Plan:SlidePlan}">
                             <CheckBox IsChecked="{Binding Include}" Content="{Binding TabName}" Margin="4,2"/>
                         </DataTemplate>
-                    </ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type Plan:SlideChoice}">
+                            <StackPanel Orientation="Horizontal" Margin="4,2">
+                                <CheckBox IsChecked="{Binding Include}" Content="{Binding Name}" VerticalAlignment="Center"/>
+                                <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" DisplayMemberPath="Name" Margin="8,0,0,0" MinWidth="140" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.Resources>
                 </ItemsControl>
             </StackPanel>
         </DataTemplate>
@@ -240,9 +298,14 @@
         </Style>
 
         <DataTemplate DataType="{x:Type Plan:TitlePreview}">
-            <Viewbox StretchDirection="DownOnly">
+            <Viewbox x:Name="box" StretchDirection="DownOnly">
                 <TextBlock Text="{Binding Text}" FontWeight="Bold" FontSize="15" Foreground="Blue"/>
             </Viewbox>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding LeftAligned}" Value="True">
+                    <Setter TargetName="box" Property="HorizontalAlignment" Value="Left"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type Plan:ScreenshotPreview}">
