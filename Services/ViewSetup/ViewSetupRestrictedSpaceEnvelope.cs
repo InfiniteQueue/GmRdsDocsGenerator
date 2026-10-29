@@ -40,6 +40,11 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             foreach (var item in viewStateRegistry.Categories[ObjCategories.MainRobotContainers]) ((ITxDisplayableObject)item).RestoreColor();
             RecolorCategories(ObjCategories.MainEOAT, ObjCategories.OtherEOAT, ObjCategories.MainRisers, ObjCategories.OtherRisers);
 
+            foreach(var volume in viewStateRegistry.Categories[ObjCategories.RestrictedVolume])
+            {
+                if (volume is ITxDisplayableObject dispObj) dispObj.Transparency = 0.24705882370471954;
+            }
+
             HideCables();
 
             MoveRobotStart();
