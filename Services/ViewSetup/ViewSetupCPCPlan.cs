@@ -26,7 +26,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             var robotPose = (TxPose)robot.PoseList.FirstOrDefault(x => x.Name.ToLower() == (SyncPose ? "home" : "start"));
             robot.CurrentPose = robotPose.PoseData;
 
-            OrientCameraTop(viewer, robot);
+            LookDownWithWorldYUp(viewer, robot.AbsoluteLocation.Translation);
 
             var allCPC = viewStateRegistry.Categories[ObjCategories.CPCRestrictedZones]
                 .Concat(viewStateRegistry.Categories[ObjCategories.CPCRestrictedZonesCSC])
@@ -64,17 +64,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 item.Color = new TxColor(GMColours.Blue) { Transparency = 1 };
                 item.Transparency = 1;
             }
-        }
-
-        private void OrientCameraTop(TxGraphicViewer viewer, ITxObject robot)
-        {
-            var robotContainer = viewStateRegistry.Categories[Models.CategoryRegistry.ObjCategories.MainRobotContainers].FirstOrDefault();
-            var robotOrientation = new TxTransformation(((ITxLocatableObject)robot).AbsoluteLocation);
-            var origin = robotOrientation.Translation;
-            viewer.SetCamera(new TxCamera(
-                origin,                                                         //Reference point
-                origin + robotOrientation.RotateAndScale(new TxVector(0, 0, 3000)), //Position: above, along robot Z
-                robotOrientation.RotateAndScale(new TxVector(-1, 0, 0))));       //Up vector: robot front at bottom of image
         }
 
         protected override void Cleanup()

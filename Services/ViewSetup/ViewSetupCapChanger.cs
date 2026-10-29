@@ -88,17 +88,10 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         }
     }
 
-    /// <summary> Looking down the robot's base Z, with its base X, the direction it points at its home pose, pointing down the screenshot </summary>
+    /// <summary> Looking down world Z with world Y pointing up the screenshot </summary>
     internal class ViewSetupCapChangerPlan : ViewSetupCapChangerBase
     {
-        protected override void OrientCamera(TxGraphicViewer viewer, TxTransformation robotLocation)
-        {
-            var origin = robotLocation.Translation;
-            viewer.SetCamera(new TxCamera(
-                origin,                                                         //Reference point
-                origin + robotLocation.RotateAndScale(new TxVector(0, 0, 3000)), //Position: above, along robot Z
-                robotLocation.RotateAndScale(new TxVector(-1, 0, 0))));          //Up vector: robot front at the bottom of the image
-        }
+        protected override void OrientCamera(TxGraphicViewer viewer, TxTransformation robotLocation) => LookDownWithWorldYUp(viewer, robotLocation.Translation);
     }
 
     /// <summary> Looking at the front of the robot, back along its base X, with its base Z up </summary>

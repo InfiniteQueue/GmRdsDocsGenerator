@@ -258,6 +258,16 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             return corners == null || corners.Count == 0 ? double.NaN : corners.Max(corner => TxVector.DotProduct(corner - origin, x));
         }
 
+        /// <summary>
+        /// Looks straight down world Z at the point, with world Y pointing up the image and so world X to the right, as the top and plan views do.
+        /// Taken from the world rather than the robot's base, so these views are the same way round whichever way the robot faces.
+        /// The Robot Hard Stops view doesn't use it, as it keeps J1's 0° direction pointing up the screenshot as in the example documents
+        /// </summary>
+        protected static void LookDownWithWorldYUp(TxGraphicViewer viewer, TxVector target)
+        {
+            viewer.SetCamera(new TxCamera(target, target + new TxVector(0, 0, 3000), new TxVector(0, 1, 0)));
+        }
+
         /// <summary> Unit vectors along the view direction and the screen's right and up directions </summary>
         static void CameraAxes(TxCamera camera, out TxVector forward, out TxVector right, out TxVector up)
         {
