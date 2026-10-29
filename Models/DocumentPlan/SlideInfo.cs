@@ -216,17 +216,21 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
         public IEnumerable<DcsUframeInfo> IncludedUframes => Uframes.Where(x => x.Include);
 
-        /// <summary> Keeps the synchronize position, and whether each UFrame still on the robot is shown and its axes </summary>
+        /// <summary> How the screenshot last taken maps the world onto it, so UFrames found after it was taken can have their axes worked out. Null until it's taken </summary>
+        ImageProjection screenshotProjection;
+
+        /// <summary> Keeps the synchronize position, and whether each UFrame still on the robot is shown and its axes. The screenshot is kept too, so new UFrames' axes are worked out from it </summary>
         public void KeepStateFrom(IDocumentPlanTab previous)
         {
             if (!(previous is SyncPoseInfo syncPose)) return;
             SynchronizePosition = syncPose.SynchronizePosition;
+            screenshotProjection = syncPose.screenshotProjection;
             KeepUframeStateFrom(syncPose.Uframes);
         }
 
         /// <summary>
         /// Reads the robot's DCS UFrames again, e.g. after they've been edited in RobotDcsCpcWrite. UFrames still on the robot keep whether they're shown
-        /// and their axes, while new ones have no axes until the screenshot is retaken
+        /// and their axes, while new ones have their axes worked out from the screenshot already taken
         /// </summary>
         public void RereadUframes()
         {
@@ -235,18 +239,21 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             KeepUframeStateFrom(previous);
         }
 
+        /// <summary> UFrames that weren't read before are projected onto the screenshot, if one has been taken, as no capture will raise UpdateAxes for them </summary>
         void KeepUframeStateFrom(IEnumerable<DcsUframeInfo> previous)
         {
             foreach (var uframe in Uframes)
             {
                 if (previous.FirstOrDefault(x => x.Number == uframe.Number && Equals(x.Frame, uframe.Frame)) is DcsUframeInfo kept) uframe.KeepStateFrom(kept);
+                else if (screenshotProjection != null) uframe.UpdateAxes(screenshotProjection.Project, screenshotProjection.ImageSize);
             }
         }
 
         /// <summary> Projects each UFrame's axes onto the screenshot just taken </summary>
         public void UpdateAxes(ViewerCapture capture)
         {
-            foreach (var uframe in Uframes) uframe.UpdateAxes(capture);
+            screenshotProjection = capture.Projection;
+            foreach (var uframe in Uframes) uframe.UpdateAxes(capture.ProjectToImageFraction, capture.Image.Size);
         }
     }
 
@@ -316,24 +323,25 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             YAxisAngle = previous.YAxisAngle;
         }
 
-        /// <summary> Projects the frame's axes onto the screenshot just taken </summary>
-        public void UpdateAxes(ViewerCapture capture)
+        /// <summary> Projects the frame's axes onto the screenshot </summary>
+        /// <param name="project"> Where a world point appears on the screenshot, as a fraction of its width and height </param>
+        public void UpdateAxes(Func<TxVector, PointF> project, Size imageSize)
         {
             if (Frame == null) return;
 
             var location = Frame.AbsoluteLocation;
             var origin = location.Translation;
             const double axisLength = 500;
-            XAxisAngle = ScreenAngle(capture, origin, origin + location.RotateAndScale(new TxVector(axisLength, 0, 0)));
-            YAxisAngle = ScreenAngle(capture, origin, origin + location.RotateAndScale(new TxVector(0, axisLength, 0)));
+            XAxisAngle = ScreenAngle(project, imageSize, origin, origin + location.RotateAndScale(new TxVector(axisLength, 0, 0)));
+            YAxisAngle = ScreenAngle(project, imageSize, origin, origin + location.RotateAndScale(new TxVector(0, axisLength, 0)));
         }
 
         /// <summary> Null when the axis points almost straight at the camera, so it has no meaningful direction on screen </summary>
-        static double? ScreenAngle(ViewerCapture capture, TxVector from, TxVector to)
+        static double? ScreenAngle(Func<TxVector, PointF> project, Size imageSize, TxVector from, TxVector to)
         {
-            var a = capture.ProjectToImageFraction(from);
-            var b = capture.ProjectToImageFraction(to);
-            double dx = (b.X - a.X) * capture.Image.Width, dy = (b.Y - a.Y) * capture.Image.Height;
+            var a = project(from);
+            var b = project(to);
+            double dx = (b.X - a.X) * imageSize.Width, dy = (b.Y - a.Y) * imageSize.Height;
             if (Math.Sqrt(dx * dx + dy * dy) < 2) return null;
             return Math.Atan2(dy, dx) * 180 / Math.PI;
         }
