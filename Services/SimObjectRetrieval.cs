@@ -23,7 +23,7 @@ namespace GmRdsDocsGenerator.Services
 
             var withoutAdapters = devices.Where(x =>
             !(x is ITxStorable storable &&
-            (storable.StorageObject as TxLibraryStorage)?.FullPath.ToLower().Contains("\\adapter") == true)
+            (storable.StorageObject as TxLibraryStorage)?.FullPath?.ToLower().Contains("\\adapter") == true)
             );
 
             var withinRobotGroup = withoutAdapters.Where(x => StepUpParents(x).Any(y => y == robotGroup));
@@ -58,6 +58,8 @@ namespace GmRdsDocsGenerator.Services
 
         public static IEnumerable<ITxObjectCollection> StepUpParents(ITxObject child, bool includeSelf = false)
         {
+            if (child == null) yield break;
+
             if (includeSelf && child is ITxObjectCollection) yield return child as ITxObjectCollection;
 
             var parent = child.Collection;
@@ -78,6 +80,8 @@ namespace GmRdsDocsGenerator.Services
         /// <summary> Returns attachments, and attachments of those objects or any of their children recursively </summary>
         public static IEnumerable<ITxObject> GetAllAttachmentDescendants(ITxLocatableObject rootObject) //Todo: run distinct on this
         {
+            if (rootObject == null) yield break;
+
             var attachments = rootObject.GetDirectAttachmentDescendants(new TxNoTypeFilter());
 
             if (rootObject is ITxObjectCollection)

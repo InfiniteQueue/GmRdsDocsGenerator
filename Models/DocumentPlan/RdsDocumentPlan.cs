@@ -55,7 +55,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             var container = categories[ObjCategories.MainRobotContainers].OfType<ITxObjectCollection>().FirstOrDefault()
                 ?? throw new InvalidOperationException("No main robot container has been categorised");
             var robot = categories[ObjCategories.MainTxRobot].OfType<ITxRobot>().FirstOrDefault()
-                ?? container.GetAllDescendants(new TxTypeFilter(typeof(ITxRobot))).OfType<ITxRobot>().First();
+                ?? container.GetAllDescendants(new TxTypeFilter(typeof(ITxRobot))).OfType<ITxRobot>().FirstOrDefault();
 
             var plan = new RdsDocumentPlan(job);
             if (job.MainData.RevisionDate == default(DateTime)) job.MainData.RevisionDate = DateTime.Today;
@@ -174,7 +174,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         /// <summary> Zone number from names like "zone_08_diag_out", the same way CPCCategoriser reads it </summary>
         static int? ZoneNumber(ITxObject zone)
         {
-            foreach (var part in zone.Name.Split('_')) if (int.TryParse(part, out var number)) return number;
+            foreach (var part in zone.Name?.Split('_')) if (int.TryParse(part, out var number)) return number;
             return null;
         }
 
