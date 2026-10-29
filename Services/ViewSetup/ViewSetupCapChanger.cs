@@ -56,6 +56,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 .ToList();
             if (FramedReach() is Func<TxVector, double> reach) ZoomToFitShape(viewer, frameOrigin, reach, FrameBorder);
             else ZoomToFitWithMargin(viewer);
+            MoveRobotHome();
             FeatureLineShadedView();
         }
 

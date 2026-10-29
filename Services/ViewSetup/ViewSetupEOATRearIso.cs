@@ -48,6 +48,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             RecolorCategory(ObjCategories.MainRisers);
             RecolorCategory(ObjCategories.MainEOAT);
 
+            MoveRobotHome();
+
             FeatureLineShadedView();
         }
 

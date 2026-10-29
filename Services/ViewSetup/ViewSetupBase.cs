@@ -281,6 +281,24 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             var manager = TxApplication.CommandsManager;
             manager.ExecuteCommand("GraphicViewer.FLShadedView");
         }
+
+        protected void MoveRobotHome()
+        {
+            var robot = viewStateRegistry.Categories[CategoryRegistry.ObjCategories.MainTxRobot].FirstOrDefault() as TxRobot;
+            TxPose homePose = robot?.PoseList.FirstOrDefault(x => x.Name.ToLower() == "home") as TxPose;
+
+            if (homePose != null && robot != null) robot.CurrentPose = homePose.PoseData;
+        }
+
+
+        protected void MoveRobotStart()
+        {
+            var robot = viewStateRegistry.Categories[CategoryRegistry.ObjCategories.MainTxRobot].FirstOrDefault() as TxRobot;
+            TxPose homePose = robot?.PoseList.FirstOrDefault(x => x.Name.ToLower() == "start") as TxPose;
+
+            if (homePose != null && robot != null) robot.CurrentPose = homePose.PoseData;
+        }
+
     }
 
 }

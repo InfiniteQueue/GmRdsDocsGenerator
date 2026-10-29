@@ -42,6 +42,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             HideCables();
 
+            MoveRobotStart();
+
             FeatureLineShadedView();
 
         }

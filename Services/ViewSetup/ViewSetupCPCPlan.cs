@@ -55,6 +55,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             HideCables();
 
+            if (SyncPose) MoveRobotHome(); else MoveRobotStart();
+
             FeatureLineShadedView();
 
             foreach (var item in viewStateRegistry.Categories[ObjCategories.MainDcs].OfType<ITxDisplayableObject>())

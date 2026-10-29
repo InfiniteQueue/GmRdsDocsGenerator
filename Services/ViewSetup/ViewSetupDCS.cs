@@ -85,6 +85,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             FeatureLineShadedView();
 
+            MoveRobotHome();
+
             BlankOverlappingDcs();
         }
 

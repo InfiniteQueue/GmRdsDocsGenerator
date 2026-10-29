@@ -56,6 +56,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             HideCables();
 
+            MoveRobotStart();
+
             FeatureLineShadedView();
 
             foreach (var item in viewStateRegistry.Categories[ObjCategories.MainDcs].OfType<ITxDisplayableObject>())
