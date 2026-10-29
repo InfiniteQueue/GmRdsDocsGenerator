@@ -173,7 +173,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     /// <summary> A title and one large screenshot, e.g. the restricted space envelope and the angled SafeZones views </summary>
     internal class SingleScreenshotSlide : SlidePlan
     {
-        static readonly RectangleF ScreenshotRegion = Region(0.40f, 1.12f, 9.60f, 7.45f);
+        static readonly RectangleF ScreenshotRegion = BelowTitle;
 
         public SingleScreenshotSlide(string title, string tabName, string screenshotName, ViewSetupBase setup) : base(title, tabName)
         {
@@ -262,8 +262,8 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     /// <summary> Top view of the CPC zones at the start pose, with a label and arrow for each zone </summary>
     internal class SafeZonesSlide : SlidePlan
     {
-        //Leaves bands above and below for the labels
-        static readonly RectangleF ScreenshotRegion = Region(0.15f, TopLabelBand.Bottom + 0.05f, 9.85f, BottomLabelBand.Top - 0.05f);
+        //Leaves bands above and below for the labels, but reaches the sides of the slide
+        static readonly RectangleF ScreenshotRegion = Region(0, TopLabelBand.Bottom + 0.05f, SlideWidth, BottomLabelBand.Top - 0.05f);
 
         public SafeZonesSlide(ViewStateManager viewStates, IEnumerable<ZoneLabel> labels) : base("DCS SafeZones", "DCS SafeZones")
         {
@@ -297,8 +297,8 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     /// <summary> Top view of the CPC zones at the home (synchronized) pose, with the synchronize position and the orientation of each DCS UFrame </summary>
     internal class SafeZonesSyncPoseSlide : SlidePlan
     {
-        //Leaves a column on the left for the UFrame graphics, stacked up from the bottom
-        static readonly RectangleF ScreenshotRegion = Region(1.15f, 1.12f, 9.90f, 7.45f);
+        //Leaves a column on the left for the UFrame graphics, stacked up from the bottom, and reaches the other edges of the slide
+        static readonly RectangleF ScreenshotRegion = Region(1.15f, BelowTitle.Top, SlideWidth, SlideHeight);
         static readonly RectangleF UFrameColumn = Region(0.05f, 1.12f, 1.12f, 7.45f);
 
         /// <param name="robot"> The robot whose DCS UFrames are each drawn as a graphic of their axes </param>

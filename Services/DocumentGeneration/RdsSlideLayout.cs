@@ -27,6 +27,10 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         static readonly RectangleF TitleBounds = new RectangleF(0, 0.69f, SlideWidth, 0.4f);
         /// <summary> Roughly where the template prints the header, for the slide preview </summary>
         public static readonly RectangleF HeaderBand = new RectangleF(0.05f, 0.05f, SlideWidth - 0.1f, 0.58f);
+        /// <summary> Bottom of the template's header, including the "uncontrolled when printed" note under its rule. Nothing else of the template is below it </summary>
+        public const float HeaderBottom = 0.75f;
+        /// <summary> Below the title, out to the slide's edges, for the picture of a slide with only one. It isn't kept off the edges, so it can be as large as possible </summary>
+        public static readonly RectangleF BelowTitle = Region(0, TitleBounds.Bottom, SlideWidth, SlideHeight);
 
         public static RectangleF Region(float left, float top, float right, float bottom) => RectangleF.FromLTRB(left, top, right, bottom);
 
@@ -473,9 +477,9 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         /// <summary> The two line title at the top left, as in the example documents, rather than centred like the other slides' titles </summary>
         public static readonly RectangleF UFrameReferenceTitleBounds = new RectangleF(0.05f, 0.70f, 4.0f, 0.75f);
         /// <summary> Right of the title, down to the bottom of the slide, as there's no comments box </summary>
-        static readonly RectangleF UFrameReferenceBesideTitle = Region(2.00f, 0.78f, SlideWidth - 0.05f, SlideHeight - 0.05f);
+        static readonly RectangleF UFrameReferenceBesideTitle = Region(2.00f, HeaderBottom, SlideWidth, SlideHeight);
         /// <summary> Below the title, across the whole slide </summary>
-        static readonly RectangleF UFrameReferenceBelowTitle = Region(0.05f, UFrameReferenceTitleBounds.Bottom, SlideWidth - 0.05f, SlideHeight - 0.05f);
+        static readonly RectangleF UFrameReferenceBelowTitle = Region(0, UFrameReferenceTitleBounds.Bottom, SlideWidth, SlideHeight);
         /// <summary> Where the labels have to stay, below the header </summary>
         static readonly RectangleF UFrameReferenceArea = Region(0.05f, 0.75f, SlideWidth - 0.05f, SlideHeight - 0.05f);
 
