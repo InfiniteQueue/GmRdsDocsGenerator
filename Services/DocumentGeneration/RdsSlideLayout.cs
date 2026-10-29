@@ -604,7 +604,8 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             Dimensions =
             {
                 Dimension(picture, new PointF(0.610f, 0.395f), new PointF(0.610f, 0.132f), new PointF(0.807f, 0.488f), new PointF(0.807f, 0.132f), LabelSide.Above),
-                Dimension(picture, new PointF(0.902f, 0.474f), new PointF(0.729f, 0.474f), new PointF(0.890f, 0.740f), new PointF(0.729f, 0.740f), LabelSide.Right),
+                //The bottom line reaches left from the arrow, so the arrow is glued to its right end
+                Dimension(picture, new PointF(0.902f, 0.474f), new PointF(0.729f, 0.474f), new PointF(0.568f, 0.740f), new PointF(0.729f, 0.740f), LabelSide.Right),
             },
         };
 
@@ -666,16 +667,21 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         static PointF Along(PointF start, float degrees, float distance) =>
             new PointF(start.X + distance * (float)Math.Cos(degrees * Math.PI / 180), start.Y + distance * (float)Math.Sin(degrees * Math.PI / 180));
 
-        /// <summary> Each template as its own group, so it can be moved as one </summary>
+        /// <summary> Each template as its own group, so it can be moved as one. An angle's arc is also grouped with just the two lines it spans </summary>
         public static void AddCapChangerTemplates(PptxSlide slide, CapChangerTemplates templates)
         {
             foreach (var angle in templates.Angles)
             {
                 using (slide.BeginGroup("Angle"))
                 {
-                    var first = slide.AddLine(angle.Vertex, angle.FirstEnd, Black, CapChangerLineWidth, name: "Angle Line");
-                    slide.AddLine(angle.Vertex, angle.SecondEnd, Black, CapChangerLineWidth, name: "Angle Line", startConnection: (first, 0));
-                    slide.AddArc(angle.Vertex, angle.ArcRadius, angle.ArcStart, angle.ArcEnd, Black, CapChangerLineWidth, arrows: true, name: "Angle Arc");
+                    using (slide.BeginGroup("Angle Lines"))
+                    {
+                        var first = slide.AddLineShape(angle.Vertex, angle.FirstEnd, Black, CapChangerLineWidth, name: "Angle Line");
+                        var second = slide.AddLine(angle.Vertex, angle.SecondEnd, Black, CapChangerLineWidth, name: "Angle Line", startConnection: (first, 0));
+                        //Dragging the vertex then takes the first line's end, which the second line follows, rather than pulling the second line off it
+                        slide.MoveBehind(second, first);
+                        slide.AddArc(angle.Vertex, angle.ArcRadius, angle.ArcStart, angle.ArcEnd, Black, CapChangerLineWidth, arrows: true, name: "Angle Arc");
+                    }
                     slide.AddTextBox(angle.Label, new[] { CapChangerParagraph(CapChangerAngleText) }, wrap: false, name: "Angle Label");
                 }
             }
@@ -683,10 +689,12 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             {
                 using (slide.BeginGroup("Dimension"))
                 {
-                    var first = slide.AddLine(dimension.FirstFeature, dimension.FirstEnd, Black, CapChangerLineWidth, name: "Extension Line");
-                    var second = slide.AddLine(dimension.SecondFeature, dimension.SecondEnd, Black, CapChangerLineWidth, name: "Extension Line");
-                    slide.AddLine(dimension.FirstEnd, dimension.SecondEnd, Black, CapChangerLineWidth, arrowAtEnd: true, name: "Dimension Arrow",
+                    var first = slide.AddLineShape(dimension.FirstFeature, dimension.FirstEnd, Black, CapChangerLineWidth, name: "Extension Line");
+                    var second = slide.AddLineShape(dimension.SecondFeature, dimension.SecondEnd, Black, CapChangerLineWidth, name: "Extension Line");
+                    var arrow = slide.AddLine(dimension.FirstEnd, dimension.SecondEnd, Black, CapChangerLineWidth, arrowAtEnd: true, name: "Dimension Arrow",
                         arrowAtStart: true, startConnection: (first, 1), endConnection: (second, 1));
+                    //Dragging where they meet then resizes an extension line, which the arrow follows, rather than pulling the arrow off it
+                    slide.MoveBehind(arrow, first);
                     slide.AddTextBox(dimension.Label, new[] { CapChangerParagraph(CapChangerDistanceText) }, wrap: false, name: "Dimension Label");
                 }
             }

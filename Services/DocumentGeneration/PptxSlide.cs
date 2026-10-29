@@ -140,6 +140,31 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             return id;
         }
 
+        /// <summary>
+        /// A straight line written as a shape rather than a connector, for other lines to be glued to. PowerPoint won't let a connector's ends be dragged
+        /// while another connector is glued to it, but resizes a shape and moves what's glued to it. Site 0 is its start and site 1 its end
+        /// </summary>
+        /// <returns> The line's shape id, for gluing other lines to it </returns>
+        public int AddLineShape(PointF start, PointF end, string color, double width, string name = "Line")
+        {
+            var id = nextShapeId++;
+            var bounds = RectangleF.FromLTRB(Math.Min(start.X, end.X), Math.Min(start.Y, end.Y), Math.Max(start.X, end.X), Math.Max(start.Y, end.Y));
+            var transform = Transform(bounds);
+            if (end.X < start.X) transform.Add(new XAttribute("flipH", 1));
+            if (end.Y < start.Y) transform.Add(new XAttribute("flipV", 1));
+
+            AddShape(bounds, new XElement(P + "sp",
+                new XElement(P + "nvSpPr",
+                    new XElement(P + "cNvPr", new XAttribute("id", id), new XAttribute("name", $"{name} {id}")),
+                    new XElement(P + "cNvSpPr"),
+                    new XElement(P + "nvPr")),
+                new XElement(P + "spPr",
+                    transform,
+                    PresetGeometry("line"),
+                    Line(color, width, dashed: false, arrowAtEnd: false, arrowAtStart: false))));
+            return id;
+        }
+
         /// <summary> An arc of a circle drawn clockwise from startAngle to endAngle, e.g. marking an angle. Its ends can be dragged round it in PowerPoint </summary>
         /// <param name="startAngle"> Degrees clockwise from the slide's right, as PowerPoint measures them </param>
         public void AddArc(PointF centre, float radius, double startAngle, double endAngle, string color, double width, bool arrows, string name = "Arc")
@@ -187,6 +212,28 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
                 new XElement(A + "chExt", new XAttribute("cx", Emu(bounds.Width)), new XAttribute("cy", Emu(bounds.Height))));
             group.Element.Element(P + "nvGrpSpPr").AddAfterSelf(new XElement(P + "grpSpPr", transform));
             AddShape(bounds, group.Element);
+        }
+
+        /// <summary>
+        /// Moves a shape back to just behind another in the same group, e.g. a connector behind the line it's glued to,
+        /// so the handle where their ends meet is the line's. Shapes are otherwise stacked in the order they're added
+        /// </summary>
+        public void MoveBehind(int shapeId, int otherShapeId)
+        {
+            var shape = ShapeElement(shapeId);
+            var other = ShapeElement(otherShapeId);
+            if (shape.Parent != other.Parent) throw new InvalidOperationException("Only shapes in the same group can be restacked");
+            shape.Remove();
+            other.AddBeforeSelf(shape);
+        }
+
+        /// <summary> A shape on the slide or in a group still being built </summary>
+        XElement ShapeElement(int id)
+        {
+            var containers = new[] { shapeTree }.Concat(groups.Select(x => x.Element));
+            return containers.SelectMany(x => x.Descendants(P + "cNvPr"))
+                .FirstOrDefault(x => (int)x.Attribute("id") == id)?.Parent?.Parent
+                ?? throw new ArgumentException($"No shape with id {id}");
         }
 
         /// <summary> Adds a shape to the open group, or to the slide when there's none </summary>
