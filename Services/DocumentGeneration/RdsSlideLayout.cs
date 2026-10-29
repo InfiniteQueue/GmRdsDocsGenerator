@@ -537,7 +537,8 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             return layouts;
         }
 
-        const float UFrameReferenceDotRadius = 0.035f;
+        /// <summary> In inches. The dot is as wide as the line, so it only shows as the line's end </summary>
+        const float UFrameReferenceDotRadius = (float)(LeaderWidth / 72 / 2);
 
         /// <summary>
         /// Each label as a group with a dot on its point and a line glued between them. Either can be dragged and the line follows,
@@ -553,7 +554,8 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
                     var label = slide.AddRectangle(layout.Label, lineColor: null, fillColor: "FFFFFF", paragraphs: new[] { paragraph }, name: "Reference Label");
                     var target = layout.Target;
                     var r = UFrameReferenceDotRadius;
-                    var dot = slide.AddEllipse(new RectangleF(target.X - r, target.Y - r, 2 * r, 2 * r), LeaderMagenta, LeaderWidth, "Reference Point", fillColor: LeaderMagenta);
+                    //No outline, which would make it wider than the line
+                    var dot = slide.AddEllipse(new RectangleF(target.X - r, target.Y - r, 2 * r, 2 * r), lineColor: null, lineWidth: 0, "Reference Point", fillColor: LeaderMagenta);
                     //The dot's site facing the label, of the eight every 45° round it
                     var steps = (int)Math.Round(Math.Atan2(layout.LineStart.Y - target.Y, layout.LineStart.X - target.X) * 180 / Math.PI / 45);
                     var site = ((6 - steps) % 8 + 8) % 8;
