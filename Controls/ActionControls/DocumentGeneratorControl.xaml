@@ -181,7 +181,7 @@
                 <TextBlock Margin="6,2" TextWrapping="Wrap" Text="{Binding Origin.Location, StringFormat=UFrame origin on the screenshot: {0}}"/>
                 <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ToolingRow}" Focusable="False"/>
                 <TextBlock Margin="6,2" TextWrapping="Wrap" Foreground="Gray" MaxWidth="500" HorizontalAlignment="Left"
-                           Text="Starts as the top-level component in a TOOLING collection whose centre is nearest the UFrame and the reference frames on average, and follows the reference frames until another is chosen. Retake the screenshot after changing either. The tooling is measured once for the robot, the first time a user frame slide needs it, which can take several seconds."/>
+                           Text="Starts as the top-level component in a TOOLING collection whose centre is nearest the UFrame's origin. Retake the screenshot after changing it. The tooling is measured once for the robot, the first time a user frame slide needs it, which can take several seconds."/>
                 <TextBlock Margin="6,6,6,2" TextWrapping="Wrap" Text="{Binding ViewDirectionText}"/>
             </StackPanel>
         </DataTemplate>

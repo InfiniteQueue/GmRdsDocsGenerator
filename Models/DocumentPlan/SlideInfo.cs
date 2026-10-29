@@ -403,7 +403,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     }
 
     /// <summary>
-    /// The tooling a user frame slide shows: the top-level component in a TOOLING collection nearest its frames, unless the user picks another
+    /// The tooling a user frame slide shows: the top-level component in a TOOLING collection nearest its frame's origin, unless the user picks another
     /// from the list or from the selection in Process Simulate. The list is only made when it's first needed, as it needs the job's tooling scan
     /// </summary>
     internal abstract class UserFrameInfoBase : ObservableObject, IUserFrameView
@@ -424,9 +424,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
         public TxFrame Frame { get; }
 
-        /// <summary> Where the tooling's distance is measured from, averaged when there are several </summary>
-        protected abstract IEnumerable<TxVector> MeasuredFrom { get; }
-        /// <summary> Describes MeasuredFrom in the list, e.g. "the frame" </summary>
+        /// <summary> Describes the frame the tooling's distance is measured from in the list, e.g. "the frame" </summary>
         protected abstract string MeasuredFromText { get; }
         /// <summary> Shown until the view direction is chosen </summary>
         protected abstract string ViewDirectionPending { get; }
@@ -486,8 +484,8 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         /// <summary> Makes the list, showing the given object, or else the one the user chose, or else the nearest </summary>
         void ListTooling(ITxObject shown = null)
         {
-            var origins = MeasuredFrom.ToList();
-            double? DistanceTo(TxVector centre) => centre == null || origins.Count == 0 ? (double?)null : origins.Average(o => Distance(centre, o));
+            var origin = Frame.AbsoluteLocation.Translation;
+            double? DistanceTo(TxVector centre) => centre == null ? (double?)null : Distance(centre, origin);
             var listed = toolingScan.Components(toolingCollections)
                 .Select(x => new ToolingChoice(x.Component, DistanceTo(x.Centre), MeasuredFromText, x.Station))
                 .OrderBy(x => x.Distance)
@@ -500,12 +498,6 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             var kept = _toolingChoices.FirstOrDefault(x => target != null && Equals(x.Collection, target));
             ToolingChosenByUser = kept != null && (shown != null || ToolingChosenByUser);
             Select(kept ?? listed.FirstOrDefault());
-        }
-
-        /// <summary> Makes the list again for the frames now measured from, unless it hasn't been needed yet </summary>
-        protected void MeasuredFromChanged()
-        {
-            if (_toolingChoices != null) ListTooling();
         }
 
         /// <summary> Shows the object, e.g. one selected in Process Simulate, adding it to the top of the list if it isn't in it </summary>
@@ -569,7 +561,6 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         /// <summary> As shown in the object tree </summary>
         public string FrameName { get; }
 
-        protected override IEnumerable<TxVector> MeasuredFrom => new[] { Frame.AbsoluteLocation.Translation };
         protected override string MeasuredFromText => "the frame";
         //The close-up chooses it, and the overview looks the same way
         protected override string ViewDirectionPending => "Chosen when the close-up is taken";
@@ -683,7 +674,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
     /// <summary>
     /// What the user enters for a Hemmer UFrame slide: the job name in its title and the Ref X2 and Ref Y1 frames labelled on its screenshot,
-    /// with the UFrame's origin. The screenshot shows the top-level component in a TOOLING collection nearest those frames, unless the user picks another
+    /// with the UFrame's origin. The screenshot shows the top-level component in a TOOLING collection nearest the UFrame's origin, unless the user picks another
     /// </summary>
     internal class HemmerUFrameInfo : UserFrameInfoBase, IDocumentPlanTab
     {
@@ -733,8 +724,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         /// <summary> In the order they're labelled on the slide </summary>
         public IEnumerable<UFrameReferencePoint> Points => new[] { Origin, RefX2, RefY1 };
 
-        protected override IEnumerable<TxVector> MeasuredFrom => Points.Select(x => x.Frame).Where(x => x != null).Select(x => x.AbsoluteLocation.Translation);
-        protected override string MeasuredFromText => RefX2.Frame != null || RefY1.Frame != null ? "the frames" : "the UFrame";
+        protected override string MeasuredFromText => "the UFrame";
         protected override string ViewDirectionPending => "Chosen when the screenshot is taken";
 
         /// <summary> The choice for the frame, added to the choices if it wasn't among them, e.g. a frame made after the document was planned </summary>
@@ -746,9 +736,6 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             FrameChoices.Insert(0, choice);
             return choice;
         }
-
-        /// <summary> A reference frame changed, so the nearest tooling may have too </summary>
-        internal void ReferencesChanged() => MeasuredFromChanged();
 
         /// <summary> Projects each frame onto the screenshot just taken, where its label's line points </summary>
         public void UpdateAnchors(ViewerCapture capture)
@@ -798,7 +785,6 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
                 if (fixedFrame != null || !SetProperty(ref _choice, value)) return;
                 Anchor = null;
                 Location = value == null ? NotChosen : "Located when the screenshot is taken";
-                info.ReferencesChanged();
             }
         }
 
