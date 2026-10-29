@@ -1027,7 +1027,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             plan.PropertyChanged += ValueChanged;
         }
         public SlidePlan Slide => null;
-        public string Name => "Header";
+        public string Name => "Template";
         public string TabHeader => Name;
         public RdsDocumentPlan Plan { get; }
         public MainDataModel MainData => Plan.MainData;
