@@ -20,16 +20,16 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         static readonly RectangleF RearRegionLeftOfToolChanger = Region(5.05f, 1.12f, 8.10f, 5.85f);
         static readonly RectangleF RearRegionBelowToolChanger = Region(5.05f, 2.50f, 9.90f, 5.85f);
 
-        /// <param name="eoatIndex"> Index into SimObjectRetrieval.GetEOAT of the only EOAT shown, or null to show all of them </param>
-        public SyncPoseSlide(ViewStateManager viewStates, string tabName, int? eoatIndex, bool hasToolChanger, IEnumerable<CommentLine> comments)
-            : base("SYNCHRONIZED POSE WITH EOAT MOUNTING", tabName, $"{nameof(SyncPoseSlide)} {eoatIndex}")
+        /// <param name="eoat"> The only one of the main robot's EOAT shown, or null to show all of them. Identifies the slide, as its screenshots only apply to it </param>
+        public SyncPoseSlide(ViewStateManager viewStates, string tabName, ITxObject eoat, bool hasToolChanger, IEnumerable<CommentLine> comments)
+            : base("SYNCHRONIZED POSE WITH EOAT MOUNTING", tabName, $"{nameof(SyncPoseSlide)} {eoat?.Id}")
         {
             var iso = NewSetup<ViewSetupEOATIso>(viewStates);
-            iso.EOATIndex = eoatIndex;
+            iso.Eoat = eoat;
             Iso = AddScreenshot("EOAT Iso", iso);
 
             var rearIso = NewSetup<ViewSetupEOATRearIso>(viewStates);
-            rearIso.EOATIndex = eoatIndex;
+            rearIso.Eoat = eoat;
             RearIso = AddScreenshot("EOAT Rear Iso", rearIso);
 
             if (hasToolChanger) ToolChangerFront = AddScreenshot("Toolchanger Front", NewSetup<ViewSetupToolchangerFront>(viewStates));
@@ -78,16 +78,16 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         static readonly RectangleF ToolChangerRegion = Region(0.10f, 1.12f, 4.95f, 5.85f);
         static readonly RectangleF EoatRegion = Region(5.05f, 1.12f, 9.90f, 5.85f);
 
-        /// <param name="eoatIndex"> Index into SimObjectRetrieval.GetEOAT of the EOAT shown on the right, or null to leave it out </param>
-        public ToolchangerSlide(ViewStateManager viewStates, string tabName, int? eoatIndex, IEnumerable<CommentLine> comments)
-            : base("Toolchanger", tabName, $"{nameof(ToolchangerSlide)} {eoatIndex}")
+        /// <param name="eoat"> The one of the main robot's EOAT shown on the right, or null to leave it out. Identifies the slide, as its screenshots only apply to it </param>
+        public ToolchangerSlide(ViewStateManager viewStates, string tabName, ITxObject eoat, IEnumerable<CommentLine> comments)
+            : base("Toolchanger", tabName, $"{nameof(ToolchangerSlide)} {eoat?.Id}")
         {
             ToolChangerIso = AddScreenshot("Toolchanger Iso", NewSetup<ViewSetupToolchangerIso>(viewStates));
-            if (eoatIndex is int index)
+            if (eoat != null)
             {
-                var eoat = NewSetup<ViewSetupEOATIndividual>(viewStates);
-                eoat.EOATIndex = index;
-                Eoat = AddScreenshot("EOAT Individual", eoat);
+                var individual = NewSetup<ViewSetupEOATIndividual>(viewStates);
+                individual.Eoat = eoat;
+                Eoat = AddScreenshot("EOAT Individual", individual);
             }
             Comments = new CommentsInfo(this, comments);
         }

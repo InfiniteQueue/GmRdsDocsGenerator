@@ -11,8 +11,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 {
     internal class ViewSetupEOATRearIso : ViewSetupBase
     {
-        /// <summary> Index into SimObjectRetrieval.GetEOAT of the only EOAT to display, or null to display all of them </summary>
-        public int? EOATIndex { get; set; }
+        /// <summary> The only one of the main robot's EOAT to display, or null to display all of them </summary>
+        public ITxObject Eoat { get; set; }
 
         protected override void PerformSetup()
         {
@@ -22,13 +22,16 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             var viewer = TxApplication.ViewersManager.GraphicViewer;
             var robotContainer = viewStateRegistry.Categories[Models.CategoryRegistry.ObjCategories.MainRobotContainers].FirstOrDefault();
             var robot = ((ITxObjectCollection)robotContainer).GetAllDescendants(new TxTypeFilter(typeof(ITxRobot))).FirstOrDefault();
+            //Before framing, as the EOAT on the robot move with it, so framing them at another pose (e.g. the start pose left by the CPC views) puts them off the screenshot
+            MoveRobotHome();
             OrientCameraRearIso(viewer, robot);
 
             var robotEquipment = viewStateRegistry.Categories[Models.CategoryRegistry.ObjCategories.MainRobotContainers].FirstOrDefault();
 
-            var allEoat = SimObjectRetrieval.GetEOAT((ITxObjectCollection)robotEquipment).ToArray();
-            var otherEoat = OtherEoat(allEoat, EOATIndex);
-            DisplayAll(allEoat.Except(otherEoat)); //Zoomed to fit below, so only the displayed EOAT are framed
+            var otherEoat = OtherEoat(Eoat);
+            //Zoomed to fit below, so only the displayed EOAT and their toolchangers are framed
+            DisplayAll(ShownEoat(Eoat));
+            DisplayCategories(ObjCategories.MainEOATToolChangers);
 
 
             HideUnwantedParts();
@@ -47,8 +50,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             RecolorCategory(ObjCategories.MainRisers);
             RecolorCategory(ObjCategories.MainEOAT);
-
-            MoveRobotHome();
 
             FeatureLineShadedView();
         }

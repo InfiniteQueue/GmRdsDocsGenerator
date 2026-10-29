@@ -61,27 +61,27 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             if (job.MainData.RevisionDate == default(DateTime)) job.MainData.RevisionDate = DateTime.Today;
             if (job.MainData.RevisionNumber < 1) job.MainData.RevisionNumber = 1; //Releases start at 001
 
-            //The EOAT views index into GetEOAT, so keep those indices but skip anything not categorised as the main robot's EOAT, e.g. the robot side of the toolchanger
-            var allEoat = SimObjectRetrieval.GetEOAT(container).ToList();
-            var eoatIndices = Enumerable.Range(0, allEoat.Count).Where(i => categories[ObjCategories.MainEOAT].Contains(allEoat[i])).ToList();
+            //Everything is taken from the categories, so objects the user assigns are planned for, and their parts aren't planned separately
+            var mainEoat = categories.Outermost(ObjCategories.MainEOAT);
             var toolChanger = categories[ObjCategories.MainRobotToolChanger].FirstOrDefault();
-            var riser = categories[ObjCategories.MainRisers].FirstOrDefault(x => SimObjectRetrieval.StepUpParents(x).Any(parent => parent == container));
+            //One in the robot's container if there is one, as the user may have assigned another
+            var riser = categories[ObjCategories.MainRisers].OrderBy(x => SimObjectRetrieval.StepUpParents(x).Any(parent => parent == container) ? 0 : 1).FirstOrDefault();
 
-            List<CommentLine> Comments(int? eoatIndex)
+            List<CommentLine> Comments(ITxObject eoat)
             {
                 var lines = new List<CommentLine>();
                 if (toolChanger != null) lines.Add(new CommentLine("ATI", PartName(toolChanger)));
-                if (eoatIndex is int index) lines.Add(new CommentLine("EOAT", PartName(allEoat[index])));
+                if (eoat != null) lines.Add(new CommentLine("EOAT", PartName(eoat)));
                 if (riser != null) lines.Add(new CommentLine("RISER", PartName(riser)));
                 return lines;
             }
             //One slide per EOAT, showing only that EOAT. Without any, a single slide shows the robot as it is
-            var eoatSlides = eoatIndices.Count > 0 ? eoatIndices.Select(i => (int?)i).ToList() : new List<int?> { null };
+            var eoatSlides = mainEoat.Count > 0 ? mainEoat : new List<ITxObject> { null };
             string EoatTabName(string slideName, int position)
             {
-                if (!(eoatSlides[position] is int index)) return slideName;
-                var number = eoatIndices.Count > 1 ? $" {position + 1} of {eoatIndices.Count}" : string.Empty;
-                return $"{slideName} (EOAT{number}: {allEoat[index].Name})";
+                if (!(eoatSlides[position] is ITxObject eoat)) return slideName;
+                var number = mainEoat.Count > 1 ? $" {position + 1} of {mainEoat.Count}" : string.Empty;
+                return $"{slideName} (EOAT{number}: {eoat.Name})";
             }
             for (int i = 0; i < eoatSlides.Count; i++)
             {
@@ -151,9 +151,16 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         public void KeepStateFrom(RdsDocumentPlan previous)
         {
             if (previous.DefaultDcsRequired == DefaultDcsRequired) DcsRequired = previous.DcsRequired;
+            var replaced = previous.Slides.Where(x => !Slides.Any(slide => slide.Key == x.Key)).ToList();
             foreach (var slide in Slides)
             {
                 if (previous.Slides.FirstOrDefault(x => x.Key == slide.Key) is SlidePlan previousSlide) slide.KeepStateFrom(previousSlide);
+                //A slide of the same kind that's no longer planned, e.g. for the EOAT this one's EOAT replaced. Its screenshots don't apply, but its comments mostly do
+                else if (replaced.FirstOrDefault(x => x.GetType() == slide.GetType()) is SlidePlan replacedSlide)
+                {
+                    replaced.Remove(replacedSlide);
+                    slide.KeepCommentsFrom(replacedSlide);
+                }
             }
             foreach (var choice in SlideChoices)
             {

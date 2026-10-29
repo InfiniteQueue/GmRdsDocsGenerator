@@ -14,7 +14,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         public ViewSetupEOATIndividual()
         {
         }
-        public int EOATIndex { get; set;  }
+        /// <summary> The one of the main robot's EOAT to display </summary>
+        public ITxObject Eoat { get; set; }
         protected override void PerformSetup()
         {
             TxApplication.ActiveSelection.Clear();
@@ -30,9 +31,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             var robotEquipment = viewStateRegistry.Categories[Models.CategoryRegistry.ObjCategories.MainRobotContainers].FirstOrDefault();
 
-            var allEoat = SimObjectRetrieval.GetEOAT((ITxObjectCollection)robotEquipment).ToArray();
-            var eoat = allEoat[EOATIndex];
-            ((ITxDisplayableObject)eoat).Display();
+            DisplayAll(ShownEoat(Eoat));
 
             HideCables();
             HideUnwantedParts();
@@ -42,7 +41,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             var disp = (ITxDisplayableObject)robotEquipment;
             DisplayCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger);
             //EOAT inside the robot container are shown along with it, so hide the others again
-            BlankAll(OtherEoat(allEoat, EOATIndex));
+            BlankAll(OtherEoat(Eoat));
 
             RecolorCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger,
                 ObjCategories.MainRisers, ObjCategories.MainEOAT, ObjCategories.MainEOATToolChangers);

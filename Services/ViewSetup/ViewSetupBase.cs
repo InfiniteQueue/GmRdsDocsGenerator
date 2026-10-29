@@ -142,15 +142,15 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         }
 
         /// <summary>
-        /// The main robot's EOAT to hide when only the one at eoatIndex in allEoat should be shown. Only objects categorised as the main robot's EOAT
-        /// are hidden, as GetEOAT can also return e.g. the robot side of a toolchanger
+        /// The main robot's EOAT to show: the given one, or every one categorised as the main robot's EOAT when it's null.
+        /// Taken from the categories rather than what's attached to the robot, so objects the user assigned are shown and framed
         /// </summary>
-        protected IEnumerable<ITxObject> OtherEoat(IList<ITxDevice> allEoat, int? eoatIndex)
-        {
-            if (!(eoatIndex is int index)) return Enumerable.Empty<ITxObject>();
-            var categorisedEoat = viewStateRegistry.Categories[CategoryRegistry.ObjCategories.MainEOAT].ToList();
-            return allEoat.Where((x, i) => i != index && categorisedEoat.Contains(x)).ToList();
-        }
+        protected List<ITxObject> ShownEoat(ITxObject eoat) =>
+            eoat != null ? new List<ITxObject> { eoat } : viewStateRegistry.Categories.Outermost(CategoryRegistry.ObjCategories.MainEOAT);
+
+        /// <summary> The main robot's EOAT to hide when only the given one is shown, as EOAT inside the robot container are displayed along with it </summary>
+        protected List<ITxObject> OtherEoat(ITxObject eoat) => eoat == null ? new List<ITxObject>()
+            : viewStateRegistry.Categories.Outermost(CategoryRegistry.ObjCategories.MainEOAT).Where(x => !Equals(x, eoat)).ToList();
 
         /// <summary> Gap left between the displayed objects and the edges of the view, as a fraction of its height (top and bottom) or width (sides) </summary>
         const double ZoomMargin = 0.04;

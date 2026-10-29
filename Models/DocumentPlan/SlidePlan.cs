@@ -67,6 +67,18 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             OnStateKept();
         }
 
+        /// <summary>
+        /// Keeps the comments of a slide this one replaces, e.g. the same kind of slide for an EOAT that's no longer planned. Lines the categories
+        /// still give keep the user's edits and the additional comments are kept, while lines for what changed, e.g. the EOAT, are the new ones
+        /// </summary>
+        public void KeepCommentsFrom(SlidePlan replaced)
+        {
+            foreach (var comments in InfoTabs.OfType<CommentsInfo>())
+            {
+                if (replaced.InfoTabs.OfType<CommentsInfo>().FirstOrDefault() is CommentsInfo previous) comments.KeepStateFrom(previous);
+            }
+        }
+
         /// <summary> Called once the tabs have their content from the earlier plan, e.g. to point setups kept from it at this slide's information </summary>
         protected virtual void OnStateKept() { }
 

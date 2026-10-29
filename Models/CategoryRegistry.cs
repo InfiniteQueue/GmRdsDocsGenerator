@@ -24,6 +24,13 @@ namespace GmRdsDocsGenerator.Models
 
         public IEnumerable<ITxObject> this[ObjCategories category] => categoryLists.TryGetValue(category, out var value) ? value : Enumerable.Empty<ITxObject>();
 
+        /// <summary> The category's objects that aren't inside another of its objects, e.g. each EOAT when parts of one were also assigned, in the order they were assigned </summary>
+        public List<ITxObject> Outermost(ObjCategories category)
+        {
+            var items = this[category].ToList();
+            return items.Where(item => !Ancestry(item).Skip(1).Any(items.Contains)).ToList();
+        }
+
         public void AssignItem(ITxDisplayableObject obj, ObjCategories category)
         {
             if (obj == null) return;
