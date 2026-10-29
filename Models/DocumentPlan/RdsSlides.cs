@@ -351,7 +351,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     internal class UserFrameSlide : SlidePlan
     {
         /// <param name="toolingScan"> The job's, which measures the tooling once for all its slides </param>
-        /// <param name="toolingCollections"> The collections categorised as tooling, whose direct descendants can be shown </param>
+        /// <param name="toolingCollections"> The collections categorised as tooling, whose top-level components can be shown </param>
         public UserFrameSlide(ViewStateManager viewStates, ITxRobot robot, TxFrame frame, int number, ToolingScan toolingScan, IEnumerable<ITxObject> toolingCollections)
             : base("Robot User frame", $"User Frame {number}", $"{nameof(UserFrameSlide)} {number}")
         {
@@ -424,7 +424,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     internal class HemmerUFrameSlide : SlidePlan
     {
         /// <param name="toolingScan"> The job's, which measures the tooling once for all its slides </param>
-        /// <param name="toolingCollections"> The collections categorised as tooling, whose direct descendants can be shown </param>
+        /// <param name="toolingCollections"> The collections categorised as tooling, whose top-level components can be shown </param>
         /// <param name="frames"> The frames offered for Ref X2 and Ref Y1 </param>
         public HemmerUFrameSlide(ViewStateManager viewStates, ITxRobot robot, TxFrame frame, int number, ToolingScan toolingScan, IEnumerable<ITxObject> toolingCollections,
             IEnumerable<TxFrame> frames, IEnumerable<CommentLine> comments)

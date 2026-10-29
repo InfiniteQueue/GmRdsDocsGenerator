@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
+using GmRdsDocsGenerator.Services;
 using GmRdsDocsGenerator.Services.DocumentGeneration;
 using Tecnomatix.Engineering;
 
@@ -340,23 +341,25 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     }
 
     /// <summary>
-    /// Centres of the bounding boxes of the collections directly inside the TOOLING collections, which the user frame slides choose the tooling they show from.
+    /// Centres of the bounding boxes of the top-level components in the TOOLING collections, which the user frame slides choose the tooling they show from.
     /// Kept by the job, so each is measured once for all its slides and plans, the first time a slide needs it, as measuring them all takes seconds.
-    /// Measuring each TOOLING collection first and only the collections inside those containing the frame was tried, and is slower,
+    /// Measuring each TOOLING collection first and only what's inside those containing the frame was tried, and is slower,
     /// as a TOOLING collection takes as long to measure as everything in it and most of them contain the frame
     /// </summary>
     internal class ToolingScan
     {
         readonly Dictionary<ITxObject, TxVector> centres = new Dictionary<ITxObject, TxVector>();
 
-        /// <summary> Each displayable object directly inside the tooling collections with its centre, leaving out any with no bounding box </summary>
-        public List<(ITxObject Collection, TxVector Centre)> Collections(IEnumerable<ITxObject> toolingCollections)
+        /// <summary>
+        /// Each top-level component in the tooling collections with its centre and the station containing its TOOLING collection,
+        /// leaving out any with no bounding box
+        /// </summary>
+        public List<(ITxObject Component, TxVector Centre, string Station)> Components(IEnumerable<ITxObject> toolingCollections)
         {
             return toolingCollections.OfType<ITxObjectCollection>()
-                .SelectMany(x => x.GetDirectDescendants(new TxNoTypeFilter()).OfType<ITxDisplayableObject>())
-                .Cast<ITxObject>()
-                .Distinct()
-                .Select(x => (Collection: x, Centre: Centre(x)))
+                .SelectMany(tooling => SimObjectRetrieval.TopLevelComponents(tooling).Select(component => (Component: (ITxObject)component, Station: tooling.Collection?.Name)))
+                .GroupBy(x => x.Component).Select(x => x.First())
+                .Select(x => (x.Component, Centre: Centre(x.Component), x.Station))
                 .Where(x => x.Centre != null)
                 .ToList();
         }
@@ -400,7 +403,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     }
 
     /// <summary>
-    /// The tooling a user frame slide shows: the collection directly inside a TOOLING collection nearest its frames, unless the user picks another
+    /// The tooling a user frame slide shows: the top-level component in a TOOLING collection nearest its frames, unless the user picks another
     /// from the list or from the selection in Process Simulate. The list is only made when it's first needed, as it needs the job's tooling scan
     /// </summary>
     internal abstract class UserFrameInfoBase : ObservableObject, IUserFrameView
@@ -410,7 +413,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         /// <summary> Objects the user showed from the selection that aren't in a tooling collection, kept at the top of the list </summary>
         readonly List<ITxObject> pickedObjects = new List<ITxObject>();
 
-        /// <param name="toolingCollections"> The collections categorised as tooling, whose direct descendants are listed </param>
+        /// <param name="toolingCollections"> The collections categorised as tooling, whose top-level components are listed </param>
         protected UserFrameInfoBase(TxFrame frame, ToolingScan toolingScan, IEnumerable<ITxObject> toolingCollections)
         {
             Frame = frame;
@@ -429,7 +432,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         protected abstract string ViewDirectionPending { get; }
 
         private List<ToolingChoice> _toolingChoices;
-        /// <summary> Any objects the user showed from the selection, then the collections directly inside the tooling collections, nearest first </summary>
+        /// <summary> Any objects the user showed from the selection, then the top-level components in the tooling collections, nearest first </summary>
         public List<ToolingChoice> ToolingChoices
         {
             get
@@ -485,8 +488,8 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         {
             var origins = MeasuredFrom.ToList();
             double? DistanceTo(TxVector centre) => centre == null || origins.Count == 0 ? (double?)null : origins.Average(o => Distance(centre, o));
-            var listed = toolingScan.Collections(toolingCollections)
-                .Select(x => new ToolingChoice(x.Collection, DistanceTo(x.Centre), MeasuredFromText))
+            var listed = toolingScan.Components(toolingCollections)
+                .Select(x => new ToolingChoice(x.Component, DistanceTo(x.Centre), MeasuredFromText, x.Station))
                 .OrderBy(x => x.Distance)
                 .ToList();
             var picked = pickedObjects.Where(x => !listed.Any(choice => Equals(choice.Collection, x)))
@@ -547,7 +550,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     /// </summary>
     internal class UserFrameInfo : UserFrameInfoBase, IDocumentPlanTab
     {
-        /// <param name="toolingCollections"> The collections categorised as tooling, whose direct descendants can be shown </param>
+        /// <param name="toolingCollections"> The collections categorised as tooling, whose top-level components can be shown </param>
         public UserFrameInfo(SlidePlan slide, ITxRobot robot, TxFrame frame, int number, ToolingScan toolingScan, IEnumerable<ITxObject> toolingCollections)
             : base(frame, toolingScan, toolingCollections)
         {
@@ -652,24 +655,20 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         }
     }
 
-    /// <summary> An object a user frame slide can show: a collection directly inside a tooling collection, or one the user showed from the selection </summary>
+    /// <summary> An object a user frame slide can show: a top-level component in a tooling collection, or one the user showed from the selection </summary>
     internal class ToolingChoice
     {
         /// <param name="distance"> From what the distance is measured from to the object's centre, in mm, or null if it has no bounding box </param>
         /// <param name="from"> What the distance is measured from, for the description </param>
+        /// <param name="station"> The station containing its TOOLING collection, which identifies it, as they're all named "TOOLING" </param>
         /// <param name="fromSelection"> Whether the user showed it from the selection rather than it being in a tooling collection </param>
-        public ToolingChoice(ITxObject collection, double? distance, string from, bool fromSelection = false)
+        public ToolingChoice(ITxObject collection, double? distance, string from, string station = null, bool fromSelection = false)
         {
             Collection = collection;
             Distance = distance ?? double.MaxValue;
             var where = distance is double mm ? $"{mm / 1000:0.0} m from {from}" : "no bounding box";
             if (fromSelection) Description = $"{collection.Name} (from the selection, {where})";
-            else
-            {
-                //Tooling collections are all named "TOOLING", so the station containing it identifies the collection
-                var station = collection.Collection?.Collection?.Name;
-                Description = $"{(string.IsNullOrEmpty(station) ? string.Empty : station + " › ")}{collection.Name} ({where})";
-            }
+            else Description = $"{(string.IsNullOrEmpty(station) ? string.Empty : station + " › ")}{collection.Name} ({where})";
         }
 
         public ITxObject Collection { get; }
@@ -684,11 +683,11 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
     /// <summary>
     /// What the user enters for a Hemmer UFrame slide: the job name in its title and the Ref X2 and Ref Y1 frames labelled on its screenshot,
-    /// with the UFrame's origin. The screenshot shows the collection in a TOOLING collection nearest those frames, unless the user picks another
+    /// with the UFrame's origin. The screenshot shows the top-level component in a TOOLING collection nearest those frames, unless the user picks another
     /// </summary>
     internal class HemmerUFrameInfo : UserFrameInfoBase, IDocumentPlanTab
     {
-        /// <param name="toolingCollections"> The collections categorised as tooling, whose direct descendants can be shown </param>
+        /// <param name="toolingCollections"> The collections categorised as tooling, whose top-level components can be shown </param>
         /// <param name="frames"> The frames offered for Ref X2 and Ref Y1 </param>
         public HemmerUFrameInfo(SlidePlan slide, ITxRobot robot, TxFrame frame, int number, ToolingScan toolingScan, IEnumerable<ITxObject> toolingCollections,
             IEnumerable<TxFrame> frames)

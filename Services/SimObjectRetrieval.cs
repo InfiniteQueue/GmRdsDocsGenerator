@@ -318,6 +318,19 @@ namespace GmRdsDocsGenerator.Services
             return null;
         }
 
+        /// <summary> The components inside the collection that aren't inside another component, e.g. each fixture in a station's TOOLING collection </summary>
+        public static IEnumerable<ITxComponent> TopLevelComponents(ITxObjectCollection collection)
+        {
+            foreach (var child in collection.GetDirectDescendants(new TxNoTypeFilter()))
+            {
+                if (child is ITxComponent component) yield return component;
+                else if (child is ITxObjectCollection inner)
+                {
+                    foreach (var nested in TopLevelComponents(inner)) yield return nested;
+                }
+            }
+        }
+
         /// <summary> Every frame in the study's resources, including those inside components </summary>
         public static List<TxFrame> GetAllFrames() =>
             TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))).OfType<TxFrame>().ToList();
