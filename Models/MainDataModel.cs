@@ -17,7 +17,7 @@ namespace GmRdsDocsGenerator.Models
         private string _robotModel;
             [ObservableProperty]
         public string RobotModel { get => _robotModel; set => SetProperty(ref _robotModel, value); }
-        private string _dCSVersion;
+        private string _dCSVersion = "3.3";
             [ObservableProperty]
         public string DCSVersion { get => _dCSVersion; set => SetProperty(ref _dCSVersion, value); }
         private string _plantName;
