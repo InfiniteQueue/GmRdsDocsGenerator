@@ -419,19 +419,17 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
     /// <summary>
     /// One of a hemming robot's user frames, offered in place of its Robot User frame slide: the tooling the frame is on, with the UFrame's origin
-    /// and the Ref X2 and Ref Y1 frames chosen by the user labelled, under a title giving the UFrame's number and the job name entered by the user.
+    /// and the Ref X2 and Ref Y1 positions picked by the user labelled, under a title giving the UFrame's number and the job name entered by the user.
     /// It has no comments box, so the screenshot can use the rest of the slide
     /// </summary>
     internal class HemmerUFrameSlide : SlidePlan
     {
         /// <param name="toolingScan"> The job's, which measures the tooling once for all its slides </param>
         /// <param name="toolingCollections"> The collections categorised as tooling, whose top-level components can be shown </param>
-        /// <param name="frames"> The frames offered for Ref X2 and Ref Y1 </param>
-        public HemmerUFrameSlide(ViewStateManager viewStates, ITxRobot robot, TxFrame frame, int number, ToolingScan toolingScan, IEnumerable<ITxObject> toolingCollections,
-            IEnumerable<TxFrame> frames)
+        public HemmerUFrameSlide(ViewStateManager viewStates, ITxRobot robot, TxFrame frame, int number, ToolingScan toolingScan, IEnumerable<ITxObject> toolingCollections)
             : base(HemmerUFrameInfo.Heading, $"Hemmer UFrame {number}", $"{nameof(HemmerUFrameSlide)} {number}")
         {
-            Info = new HemmerUFrameInfo(this, robot, frame, number, toolingScan, toolingCollections, frames);
+            Info = new HemmerUFrameInfo(this, robot, frame, number, toolingScan, toolingCollections);
             var setup = NewSetup<ViewSetupUserFrameOverview>(viewStates);
             setup.Info = Info;
             Screenshot = AddScreenshot("UFrame Reference", setup);

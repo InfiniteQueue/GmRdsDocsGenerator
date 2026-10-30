@@ -697,26 +697,19 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     #region Hemmer UFrames
 
     /// <summary>
-    /// What the user enters for a Hemmer UFrame slide: the job name in its title and the Ref X2 and Ref Y1 frames labelled on its screenshot,
+    /// What the user enters for a Hemmer UFrame slide: the job name in its title and the Ref X2 and Ref Y1 positions labelled on its screenshot,
     /// with the UFrame's origin. The screenshot shows the top-level component in a TOOLING collection nearest the UFrame's origin, unless the user picks another
     /// </summary>
     internal class HemmerUFrameInfo : UserFrameInfoBase, IDocumentPlanTab
     {
         /// <param name="toolingCollections"> The collections categorised as tooling, whose top-level components can be shown </param>
-        /// <param name="frames"> The frames offered for Ref X2 and Ref Y1 </param>
-        public HemmerUFrameInfo(SlidePlan slide, ITxRobot robot, TxFrame frame, int number, ToolingScan toolingScan, IEnumerable<ITxObject> toolingCollections,
-            IEnumerable<TxFrame> frames)
+        public HemmerUFrameInfo(SlidePlan slide, ITxRobot robot, TxFrame frame, int number, ToolingScan toolingScan, IEnumerable<ITxObject> toolingCollections)
             : base(frame, toolingScan, toolingCollections)
         {
             Slide = slide;
             Number = number;
             //The tree shows a robot's system frames with the robot's name, e.g. "QA060_R03_B01.uf1"
             FrameName = frame.Name.IndexOf('.') >= 0 ? frame.Name : $"{robot.Name}.{frame.Name}";
-
-            var origin = frame.AbsoluteLocation.Translation;
-            FrameChoices = new ObservableCollection<FrameChoice>(frames.Where(x => !Equals(x, frame))
-                .Select(x => new FrameChoice(x, Distance(x.AbsoluteLocation.Translation, origin)))
-                .OrderBy(x => x.Distance));
 
             Origin = new UFrameReferencePoint(this, "Origin", frame);
             RefX2 = new UFrameReferencePoint(this, "Ref X2");
@@ -747,9 +740,6 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         public const string Heading = "UFRAME REFERENCE";
         public string[] TitleLines => new[] { Heading, $"UFRAME {Number} {JobName?.Trim()}".TrimEnd() };
 
-        /// <summary> Every frame in the study other than the UFrame, nearest it first, for Ref X2 and Ref Y1 </summary>
-        public ObservableCollection<FrameChoice> FrameChoices { get; }
-
         /// <summary> The UFrame's origin, always labelled </summary>
         public UFrameReferencePoint Origin { get; }
         public UFrameReferencePoint RefX2 { get; }
@@ -759,43 +749,48 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
         protected override string MeasuredFromText => "the UFrame";
 
-        public bool NeedsInput => string.IsNullOrWhiteSpace(JobName) || RefX2.Frame == null || RefY1.Frame == null;
-        internal void ReferenceChanged() => OnPropertyChanged(nameof(NeedsInput));
+        public bool NeedsInput => string.IsNullOrWhiteSpace(JobName) || RefX2.Position == null || RefY1.Position == null;
         protected override string ViewDirectionPending => "Chosen when the screenshot is taken";
 
-        /// <summary> The choice for the frame, added to the choices if it wasn't among them, e.g. a frame made after the document was planned </summary>
-        public FrameChoice ChoiceFor(TxFrame frame)
+        /// <summary> How the screenshot shows the study, fitted when it was taken, or null before then or if no fit was found </summary>
+        ImageProjection screenshotProjection;
+
+        /// <summary> Finds a position picked after the screenshot was taken on it, without retaking it </summary>
+        internal void ReferenceChanged(UFrameReferencePoint point)
         {
-            if (frame == null) return null;
-            if (FrameChoices.FirstOrDefault(x => Equals(x.Frame, frame)) is FrameChoice choice) return choice;
-            choice = new FrameChoice(frame, Distance(frame.AbsoluteLocation.Translation, Frame.AbsoluteLocation.Translation));
-            FrameChoices.Insert(0, choice);
-            return choice;
+            if (point.Position != null && screenshotProjection != null) point.Locate(screenshotProjection.Project);
+            OnPropertyChanged(nameof(NeedsInput));
         }
 
-        /// <summary> Projects each frame onto the screenshot just taken, where its label's line points </summary>
+        /// <summary> Projects each position onto the screenshot just taken, where its label's line points </summary>
         public void UpdateAnchors(ViewerCapture capture)
         {
-            foreach (var point in Points) point.Locate(capture);
+            screenshotProjection = capture.Projection;
+            foreach (var point in Points) point.Locate(capture.ProjectToImageFraction);
         }
 
-        /// <summary> Keeps what the user entered, the tooling shown, and where the frames were found on the screenshot </summary>
+        /// <summary> Keeps what the user entered, the tooling shown, and where the positions were found on the screenshot </summary>
         public void KeepStateFrom(IDocumentPlanTab previous)
         {
             if (!(previous is HemmerUFrameInfo info) || !Equals(info.Frame, Frame)) return;
             JobName = info.JobName;
-            RefX2.Choice = ChoiceFor(info.RefX2.Frame);
-            RefY1.Choice = ChoiceFor(info.RefY1.Frame);
+            //The screenshot is kept with the slide
+            screenshotProjection = info.screenshotProjection;
+            RefX2.Position = info.RefX2.Position;
+            RefY1.Position = info.RefY1.Position;
             KeepToolingFrom(info);
             foreach (var (point, previousPoint) in Points.Zip(info.Points, (a, b) => (a, b))) point.KeepLocationFrom(previousPoint);
         }
     }
 
-    /// <summary> A point labelled on a Hemmer UFrame slide's screenshot, with a line from the label to it: the UFrame's origin or a reference frame </summary>
+    /// <summary>
+    /// A point labelled on a Hemmer UFrame slide's screenshot, with a line from the label to it: the UFrame's origin, or a reference position picked by the user,
+    /// typed in or copied from a frame picked in the graphic viewer
+    /// </summary>
     internal class UFrameReferencePoint : ObservableObject
     {
         readonly HemmerUFrameInfo info;
-        /// <summary> The UFrame, for its origin, or null for a reference frame chosen by the user </summary>
+        /// <summary> The UFrame, for its origin, or null for a reference position picked by the user </summary>
         readonly TxFrame fixedFrame;
 
         public UFrameReferencePoint(HemmerUFrameInfo info, string label, TxFrame fixedFrame = null)
@@ -806,78 +801,60 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             if (fixedFrame == null) _location = NotChosen;
         }
 
-        const string NotChosen = "No frame chosen, so it isn't labelled";
+        const string NotChosen = "No position picked, so it isn't labelled";
 
         /// <summary> Printed on the slide, e.g. "Ref X2" </summary>
         public string Label { get; }
 
-        private FrameChoice _choice;
-        /// <summary> The reference frame, or null when none has been chosen and so it isn't labelled </summary>
-        public FrameChoice Choice
+        private TxTransformation _position;
+        /// <summary> Where the label's line points, or null when no position has been picked and so it isn't labelled </summary>
+        public TxTransformation Position
         {
-            get => _choice;
+            get => fixedFrame?.AbsoluteLocation ?? _position;
             set
             {
-                if (fixedFrame != null || !SetProperty(ref _choice, value)) return;
+                if (fixedFrame != null || SamePosition(_position, value)) return;
+                _position = value;
+                OnPropertyChanged();
                 Anchor = null;
                 Location = value == null ? NotChosen : "Located when the screenshot is taken";
-                info.ReferenceChanged();
+                info.ReferenceChanged(this);
             }
         }
 
-        public TxFrame Frame => fixedFrame ?? Choice?.Frame;
-
-        /// <summary> The frames offered, nearest the UFrame first </summary>
-        public ObservableCollection<FrameChoice> FrameChoices => info.FrameChoices;
-
-        /// <summary> Chooses the frame, even if it wasn't offered, e.g. one made after the document was planned </summary>
-        public void UseFrame(TxFrame frame) => Choice = info.ChoiceFor(frame);
-
         private PointF? _anchor;
-        /// <summary> The frame's position on the screenshot as a fraction of its width and height, or null when it isn't on it </summary>
+        /// <summary> The position on the screenshot as a fraction of its width and height, or null when it isn't on it </summary>
         public PointF? Anchor { get => _anchor; private set => SetProperty(ref _anchor, value); }
 
         private string _location = "Located when the screenshot is taken";
         public string Location { get => _location; private set => SetProperty(ref _location, value); }
 
-        public void Locate(ViewerCapture capture)
+        /// <param name="project"> Where a world point appears on the screenshot, as a fraction of its width and height </param>
+        public void Locate(Func<TxVector, PointF> project)
         {
-            if (Frame == null)
+            if (Position == null)
             {
                 Anchor = null;
                 Location = NotChosen;
                 return;
             }
-            var anchor = capture.ProjectToImageFraction(Frame.AbsoluteLocation.Translation);
+            var anchor = project(Position.Translation);
             var onImage = anchor.X >= 0 && anchor.X <= 1 && anchor.Y >= 0 && anchor.Y <= 1;
             Anchor = onImage ? anchor : (PointF?)null;
             Location = onImage ? $"{anchor.X:P0} across, {anchor.Y:P0} down" : "Outside the screenshot, not labelled";
         }
 
-        /// <summary> Keeps where the frame was found on the screenshot, if it's the same frame </summary>
+        /// <summary> Keeps where the position was found on the screenshot, if it's the same position </summary>
         public void KeepLocationFrom(UFrameReferencePoint previous)
         {
-            if (!Equals(previous.Frame, Frame)) return;
+            if (!SamePosition(previous.Position, Position)) return;
             Anchor = previous.Anchor;
             Location = previous.Location;
         }
-    }
 
-    /// <summary> A frame offered as a Hemmer UFrame slide's reference frame </summary>
-    internal class FrameChoice
-    {
-        public FrameChoice(TxFrame frame, double distance)
-        {
-            Frame = frame;
-            Distance = distance;
-            var parent = frame.Collection?.Name;
-            Description = $"{frame.Name}{(string.IsNullOrEmpty(parent) ? string.Empty : $" (in {parent})")}, {distance:0} mm from the UFrame";
-        }
-
-        public TxFrame Frame { get; }
-        /// <summary> From the UFrame, in mm </summary>
-        public double Distance { get; }
-        public string Description { get; }
+        /// <summary> Only the translation is labelled, so positions within a hundredth of a mm of each other are the same </summary>
+        static bool SamePosition(TxTransformation a, TxTransformation b) =>
+            a == null || b == null ? a == null && b == null : UserFrameInfoBase.Distance(a.Translation, b.Translation) < 0.01;
     }
 
     #endregion

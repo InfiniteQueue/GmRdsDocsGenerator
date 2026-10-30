@@ -128,11 +128,10 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             //One slide per user frame, after the L10 slide as in the example documents: a Robot User frame slide, or for a hemming robot a Hemmer UFrame slide
             var tooling = categories[ObjCategories.Tooling].ToList();
             var userFrames = SimObjectRetrieval.GetUserFrames(robot);
-            var allFrames = userFrames.Count > 0 ? SimObjectRetrieval.GetAllFrames() : new List<TxFrame>();
             foreach (var (frame, number) in userFrames)
             {
                 var robotUserFrame = new UserFrameSlide(job.ViewStates, robot, frame, number, job.ToolingScan, tooling);
-                var hemmerUFrame = new HemmerUFrameSlide(job.ViewStates, robot, frame, number, job.ToolingScan, tooling, allFrames);
+                var hemmerUFrame = new HemmerUFrameSlide(job.ViewStates, robot, frame, number, job.ToolingScan, tooling);
                 plan.Slides.Add(robotUserFrame);
                 plan.Slides.Add(hemmerUFrame);
                 plan.SlideChoices.Add(new SlideChoice($"User Frame {number}", new SlideOption("Robot User frame", robotUserFrame), new SlideOption("Hemmer UFrame", hemmerUFrame)));

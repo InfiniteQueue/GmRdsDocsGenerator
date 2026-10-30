@@ -339,10 +339,6 @@ namespace GmRdsDocsGenerator.Services
             }
         }
 
-        /// <summary> Every frame in the study's resources, including those inside components </summary>
-        public static List<TxFrame> GetAllFrames() =>
-            TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(TxFrame))).OfType<TxFrame>().ToList();
-
         /// <summary>
         /// The robot's user frames by number, e.g. "QA060_R03_B01.uf1" as listed in the object tree's Frames folder. These are the robot's system frames named
         /// "uf" and a number (the tree adds the robot's name), along with frames in any folder named "Frames" named "uf" and a number after the robot's name and a dot.

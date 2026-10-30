@@ -96,6 +96,8 @@
       <Private>False</Private>
       <EmbedInteropTypes>False</EmbedInteropTypes>
     </Reference>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="WindowsFormsIntegration" />
     <Reference Include="WindowsBase" />
     <Reference Include="PresentationCore" />
     <Reference Include="PresentationFramework" />
@@ -203,6 +205,7 @@
     <Compile Include="Models\DocumentPlan\SlideInfo.cs" />
     <Compile Include="Models\DocumentPlan\SlidePlan.cs" />
     <Compile Include="Models\DocumentPlan\SlidePreview.cs" />
+    <Compile Include="Controls\DataEntryControls\TxPositionBox.cs" />
     <Compile Include="Controls\DisplayControls\BusyNotice.cs" />
     <Compile Include="Controls\DisplayControls\SlideArrow.cs" />
     <Compile Include="Controls\DisplayControls\SlideLayoutPanel.cs" />

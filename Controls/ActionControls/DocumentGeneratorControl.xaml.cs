@@ -219,22 +219,9 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
             }
         }
 
-        private void UseSelectedFrame_Click(object sender, RoutedEventArgs e)
-        {
-            if (!((sender as FrameworkElement)?.DataContext is UFrameReferencePoint point)) return;
-            var frame = TxApplication.ActiveSelection.GetItems().OfType<TxFrame>().FirstOrDefault();
-            if (frame == null)
-            {
-                txtStatus.Text = $"Select a frame in Process Simulate to use as {point.Label}";
-                return;
-            }
-            point.UseFrame(frame);
-            txtStatus.Text = $"{point.Label} set to {frame.Name}, retake the screenshot to label it";
-        }
-
         private void ClearFrame_Click(object sender, RoutedEventArgs e)
         {
-            if ((sender as FrameworkElement)?.DataContext is UFrameReferencePoint point) point.Choice = null;
+            if ((sender as FrameworkElement)?.DataContext is UFrameReferencePoint point) point.Position = null;
         }
 
         private void UseSelectedTooling_Click(object sender, RoutedEventArgs e)

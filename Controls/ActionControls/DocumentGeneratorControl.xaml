@@ -143,7 +143,8 @@
             </StackPanel>
         </DataTemplate>
 
-        <!--A reference frame on the Hemmer UFrame slide, chosen from the study's frames, nearest the UFrame first, or from the selection-->
+        <!--A reference position on the Hemmer UFrame slide, in Process Simulate's frame box: click in it, then click a frame in the viewer to copy its position,
+            or pick or type one with the box's frame dialogs-->
         <DataTemplate x:Key="ReferenceFrameRow" DataType="{x:Type Plan:UFrameReferencePoint}">
             <StackPanel Margin="2.5">
                 <Grid>
@@ -151,20 +152,10 @@
                         <ColumnDefinition Width="Auto" SharedSizeGroup="Header"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Label Content="{Binding Label}" ContentStringFormat="{}{0} frame:" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    <!--Typing a frame's name jumps to it-->
-                    <ComboBox Grid.Column="1" ItemsSource="{Binding FrameChoices}" SelectedItem="{Binding Choice}"
-                              DisplayMemberPath="Description" TextSearch.TextPath="Description" VerticalAlignment="Center" MinWidth="300" MaxWidth="450">
-                        <ComboBox.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <VirtualizingStackPanel/>
-                            </ItemsPanelTemplate>
-                        </ComboBox.ItemsPanel>
-                    </ComboBox>
-                    <Button Grid.Column="2" Content="Use selected" Click="UseSelectedFrame_Click" VerticalAlignment="Center" ToolTip="Uses the frame selected in Process Simulate"/>
-                    <Button Grid.Column="3" Content="Clear" Click="ClearFrame_Click" VerticalAlignment="Center" ToolTip="Leaves this frame unlabelled"/>
+                    <Label Content="{Binding Label}" ContentStringFormat="{}{0} position:" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    <DataEntryControls:TxPositionBox Grid.Column="1" Position="{Binding Position}" Width="250" VerticalAlignment="Center"/>
+                    <Button Grid.Column="2" Content="Clear" Click="ClearFrame_Click" VerticalAlignment="Center" ToolTip="Leaves this position unlabelled"/>
                 </Grid>
                 <TextBlock Margin="6,0,6,2" TextWrapping="Wrap" Text="{Binding Location, StringFormat=On the screenshot: {0}}"/>
             </StackPanel>
@@ -174,7 +165,7 @@
             <StackPanel Margin="4" Grid.IsSharedSizeScope="True" HorizontalAlignment="Left">
                 <TextBlock Margin="2" TextWrapping="Wrap" FontWeight="Bold" Text="{Binding FrameName, StringFormat=UFrame {0}}"/>
                 <TextBlock Margin="2" TextWrapping="Wrap" MaxWidth="500" HorizontalAlignment="Left"
-                           Text="The job name follows the UFrame's number in the title. The UFrame's origin and the two reference frames are each labelled on the screenshot, with a line from the label to the frame. These aren't filled in from the study."/>
+                           Text="The job name follows the UFrame's number in the title. The UFrame's origin and the two reference positions are each labelled on the screenshot, with a line from the label to the position. To copy a frame's position, click in the box and then click the frame in the viewer. These aren't filled in from the study."/>
                 <DataEntryControls:FieldEntry Title="Job name:" Value="{Binding JobName, Mode=TwoWay}"/>
                 <ContentControl Content="{Binding RefX2}" ContentTemplate="{StaticResource ReferenceFrameRow}" Focusable="False"/>
                 <ContentControl Content="{Binding RefY1}" ContentTemplate="{StaticResource ReferenceFrameRow}" Focusable="False"/>
