@@ -189,8 +189,10 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         /// <summary> The part's library file name (e.g. "MAB59569S"), falling back to its name in the study </summary>
         static string PartName(ITxObject part)
         {
-            var fileName = part is ITxStorable storable ? SimDataRetrieval.GetFileName(storable) : string.Empty;
-            return string.IsNullOrWhiteSpace(fileName) ? part.Name : fileName;
+            return part.Name;
+
+            //var fileName = part is ITxStorable storable ? SimDataRetrieval.GetFileName(storable) : string.Empty;
+            //return string.IsNullOrWhiteSpace(fileName) ? part.Name : fileName;
         }
 
         #endregion
