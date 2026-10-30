@@ -29,6 +29,11 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             var robotEquipment = viewStateRegistry.Categories[Models.CategoryRegistry.ObjCategories.MainRobotContainers].FirstOrDefault();
 
             var otherEoat = OtherEoat(Eoat);
+
+            var mainEoatAttachmentDescendants = SimObjectRetrieval.GetAllAttachmentDescendants(Eoat as ITxLocatableObject);
+            var panelDescendants = viewStateRegistry.Categories[ObjCategories.MainProduct].Where(x => mainEoatAttachmentDescendants.Contains(x));
+            DisplayAll(panelDescendants);
+
             //Zoomed to fit below, so only the displayed EOAT and their toolchangers are framed
             DisplayAll(ShownEoat(Eoat));
             DisplayCategories(ObjCategories.MainEOATToolChangers);
@@ -38,7 +43,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             ZoomToFitWithMargin(viewer);
 
             var disp = (ITxDisplayableObject)robotEquipment;
-            DisplayCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.MainProduct);
+            DisplayCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger);
             //EOAT inside the robot container are shown along with it, so hide the others again
             BlankAll(otherEoat);
 
