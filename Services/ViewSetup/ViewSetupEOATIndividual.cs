@@ -31,6 +31,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             var robotEquipment = viewStateRegistry.Categories[Models.CategoryRegistry.ObjCategories.MainRobotContainers].FirstOrDefault();
 
+            //Before framing, so the EOAT fit in the screenshot when opened
+            OpenEoat(ShownEoat(Eoat));
             DisplayAll(ShownEoat(Eoat));
 
             HideCables();

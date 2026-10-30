@@ -33,6 +33,27 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         public void Dispose()
         {
             Cleanup();
+            foreach (var (device, pose) in previousPoses) device.CurrentPose = pose;
+            previousPoses.Clear();
+        }
+
+        /// <summary> Poses of the devices this view moved, from before it moved them, put back when the view is left so other views show them as they were </summary>
+        readonly List<(ITxDevice Device, TxPoseData Pose)> previousPoses = new List<(ITxDevice, TxPoseData)>();
+
+        /// <summary> Moves the device to the pose until the view is left </summary>
+        protected void SetPose(ITxDevice device, TxPoseData pose)
+        {
+            if (!previousPoses.Any(previous => Equals(previous.Device, device))) previousPoses.Add((device, new TxPoseData(device.CurrentPose)));
+            device.CurrentPose = pose;
+        }
+
+        /// <summary> Puts the devices in the EOAT in their open pose, see EoatPoses.OpenPose, until the view is left. Devices without one are left as they are </summary>
+        protected void OpenEoat(IEnumerable<ITxObject> eoat)
+        {
+            foreach (var device in eoat.SelectMany(EoatPoses.Devices).Distinct())
+            {
+                if (EoatPoses.OpenPose(device) is TxPose pose) SetPose(device, pose.PoseData);
+            }
         }
 
         protected static void DisplayAll(IEnumerable<ITxObject> objects)

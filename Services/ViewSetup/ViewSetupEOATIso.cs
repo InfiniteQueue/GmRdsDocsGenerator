@@ -32,6 +32,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             var robotEquipment = viewStateRegistry.Categories[Models.CategoryRegistry.ObjCategories.MainRobotContainers].FirstOrDefault();
             var disp = (ITxDisplayableObject)robotEquipment;
             DisplayCategories(ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.MainEOATToolChangers);
+            //Before framing, so the EOAT fit in the screenshot when opened
+            OpenEoat(ShownEoat(Eoat));
             DisplayAll(ShownEoat(Eoat));
             //EOAT inside the robot container are shown along with it, so hide the others afterwards
             BlankAll(OtherEoat(Eoat));

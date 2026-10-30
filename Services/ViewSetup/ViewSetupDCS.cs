@@ -25,7 +25,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             ;
 
             //Measured, the first time, with everything hidden and the robot at home, so each EOAT is measured on its own and the same way each time
-            previousEoatPoses = viewStateRegistry.EoatJointPositions.Apply();
+            foreach (var (device, pose) in viewStateRegistry.EoatJointPositions.Poses) SetPose(device, pose);
 
             //Reframe on DCS objects
 
@@ -93,12 +93,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             BlankOverlappingDcs();
         }
 
-        /// <summary> Poses of the EOAT devices before their joints were positioned, put back when the view is left so other views show them as they were </summary>
-        List<(ITxDevice Device, TxPoseData Pose)> previousEoatPoses;
-
         protected override void Cleanup()
         {
-            if (previousEoatPoses != null) EoatJointPositions.Restore(previousEoatPoses);
             var graphicViewer = TxApplication.ViewersManager.GraphicViewer;
             graphicViewer.ShowContours = false;
 

@@ -28,7 +28,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             var found = new EoatJointPositions();
             foreach (var entry in eoat.OfType<ITxDisplayableObject>())
             {
-                var devices = Devices(entry);
+                var devices = EoatPoses.Devices(entry);
                 var moved = devices.SelectMany(device => device.AllJointsAfterCompilation.OfType<TxJoint>()).Distinct()
                     .ToDictionary(joint => joint, MovedBy);
                 foreach (var device in devices) SetPose(device, new double[device.DrivingJoints.Count]);
@@ -63,27 +63,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             return found;
         }
 
-        /// <summary> Moves the joints to their positions, returning the poses they were in so Restore can put them back </summary>
-        public List<(ITxDevice Device, TxPoseData Pose)> Apply()
-        {
-            var previous = poses.Select(pose => (pose.Device, new TxPoseData(pose.Device.CurrentPose))).ToList();
-            foreach (var (device, values) in poses) SetPose(device, values);
-            return previous;
-        }
-
-        public static void Restore(IEnumerable<(ITxDevice Device, TxPoseData Pose)> previous)
-        {
-            foreach (var (device, pose) in previous) device.CurrentPose = pose;
-        }
-
-        /// <summary> The EOAT if it's a device, and the devices inside it </summary>
-        static List<ITxDevice> Devices(ITxObject eoat)
-        {
-            var devices = new List<ITxDevice>();
-            if (eoat is ITxDevice device) devices.Add(device);
-            if (eoat is ITxObjectCollection collection) devices.AddRange(collection.GetAllDescendants(new TxTypeFilter(typeof(ITxDevice))).OfType<ITxDevice>());
-            return devices.Distinct().ToList();
-        }
+        /// <summary> Each EOAT device's pose with its joints in their positions </summary>
+        public IEnumerable<(ITxDevice Device, TxPoseData Pose)> Poses => poses.Select(pose => (pose.Device, NewPose(pose.Values)));
 
         /// <summary> The joint's child link and what's attached to it, e.g. the links of joints that depend on it in a linkage </summary>
         static List<ITxObject> MovedBy(TxJoint joint)
@@ -102,7 +83,9 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             return Math.Abs(joint.LowerSoftLimit) > Math.Abs(joint.UpperSoftLimit) ? joint.LowerSoftLimit : joint.UpperSoftLimit;
         }
 
-        static void SetPose(ITxDevice device, double[] values) => device.CurrentPose = new TxPoseData { JointValues = new ArrayList(values) };
+        static void SetPose(ITxDevice device, double[] values) => device.CurrentPose = NewPose(values);
+
+        static TxPoseData NewPose(double[] values) => new TxPoseData { JointValues = new ArrayList(values) };
 
         static void BlankAll(IEnumerable<ITxObject> objects)
         {
