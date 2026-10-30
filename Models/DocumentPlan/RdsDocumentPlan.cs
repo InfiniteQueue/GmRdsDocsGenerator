@@ -107,10 +107,11 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             var zoneLabels = ZoneLabels(categories);
             plan.DefaultDcsRequired = categories[ObjCategories.MainDcs].Any() || zoneLabels.Any();
             plan.DcsRequired = plan.DefaultDcsRequired;
+            var dcsViews = new DcsUserModelViewsSlide(job.ViewStates);
             var dcsSlides = new List<SlidePlan>
             {
-                new DcsUserModelViewsSlide(job.ViewStates),
-                new DcsUserModelValuesSlide(job.ViewStates),
+                dcsViews,
+                new DcsUserModelValuesSlide(job.ViewStates, dcsViews),
                 new SafeZonesSlide(job.ViewStates, zoneLabels),
                 new SafeZonesSyncPoseSlide(job.ViewStates, robot),
             };
@@ -213,9 +214,18 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         }
 
         /// <summary> Captures the graphic viewer as it is now, including any adjustments the user made after setting up the view </summary>
-        public void Capture(ScreenshotPlan screenshot)
+        /// <param name="sameView"> Other screenshots of the same view, given the same image </param>
+        public void Capture(ScreenshotPlan screenshot, IEnumerable<ScreenshotPlan> sameView = null)
         {
-            using (var capture = ViewerCapture.Take(region: screenshot.Setup.CaptureRegion(TxApplication.ViewersManager.GraphicViewer))) screenshot.SetImage(capture);
+            using (var capture = ViewerCapture.Take(region: screenshot.Setup.CaptureRegion(TxApplication.ViewersManager.GraphicViewer)))
+            {
+                screenshot.SetImage(capture);
+                foreach (var other in sameView ?? Enumerable.Empty<ScreenshotPlan>())
+                {
+                    other.SetImage(capture);
+                    other.Status += $", along with {screenshot.TabHeader}";
+                }
+            }
         }
 
         /// <summary> Captures the graphic viewer as it is now, and saves the camera so Take all screenshots captures from the same place </summary>
@@ -236,26 +246,30 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         public async Task CaptureAllAsync(IProgress<string> progress)
         {
             var screenshots = Slides.Where(x => x.Include).SelectMany(x => x.Screenshots).ToList();
+            //Captured along with the screenshot of the same view, unless either was manually adjusted, so the view is only set up once
+            var shared = screenshots.Where(x => x.SameViewAs != null && screenshots.Contains(x.SameViewAs) && x.SavedCamera == null && x.SameViewAs.SavedCamera == null).ToList();
+            var taken = screenshots.Except(shared).ToList();
             try
             {
-                for (int i = 0; i < screenshots.Count; i++)
+                for (int i = 0; i < taken.Count; i++)
                 {
-                    progress?.Report($"Capturing {screenshots[i].TabHeader} ({i + 1} of {screenshots.Count})");
+                    var sameView = shared.Where(x => x.SameViewAs == taken[i]).ToList();
+                    progress?.Report($"Capturing {taken[i].TabHeader} ({i + 1} of {taken.Count})");
                     await Dispatcher.Yield(DispatcherPriority.Background); //Lets the progress text show before Process Simulate is busy again
                     try
                     {
-                        SetUpView(screenshots[i]);
-                        if (screenshots[i].SavedCamera is CameraState camera)
+                        SetUpView(taken[i]);
+                        if (taken[i].SavedCamera is CameraState camera)
                         {
                             camera.Apply(TxApplication.ViewersManager.GraphicViewer);
-                            Capture(screenshots[i]);
-                            screenshots[i].Status += ", from the saved camera";
+                            Capture(taken[i]);
+                            taken[i].Status += ", from the saved camera";
                         }
-                        else Capture(screenshots[i]);
+                        else Capture(taken[i], sameView);
                     }
                     catch (Exception ex)
                     {
-                        screenshots[i].Status = $"Failed: {ex.Message}";
+                        foreach (var screenshot in sameView.Prepend(taken[i])) screenshot.Status = $"Failed: {ex.Message}";
                     }
                 }
             }

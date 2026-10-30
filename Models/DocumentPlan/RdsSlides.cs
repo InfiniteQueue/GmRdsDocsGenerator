@@ -237,9 +237,11 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         static readonly RectangleF ValuesRegion = Region(0.13f, 5.85f, 7.45f, 7.40f);
         const string ValuesPlaceholder = "Paste the User Model values from dcs_zone.csv here (rounded to the nearest mm)";
 
-        public DcsUserModelValuesSlide(ViewStateManager viewStates) : base("DCS User Model Values", "DCS User Model Values")
+        /// <param name="views"> Has the same iso view, so Take all screenshots captures it once for both slides </param>
+        public DcsUserModelValuesSlide(ViewStateManager viewStates, DcsUserModelViewsSlide views) : base("DCS User Model Values", "DCS User Model Values")
         {
             Iso = AddScreenshot("DCS Iso", NewSetup<ViewSetupDcsIso>(viewStates));
+            Iso.SameViewAs = views.Iso;
         }
 
         public ScreenshotPlan Iso { get; }

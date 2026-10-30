@@ -83,6 +83,12 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         /// <summary> Camera from the last screenshot taken manually, which Take all screenshots uses in place of the setup's. Null to use the setup's </summary>
         public CameraState SavedCamera { get; set; }
 
+        /// <summary>
+        /// Another slide's screenshot of the same view, which Take all screenshots captures once for both while neither has a saved camera.
+        /// Each is still its own tab and can be retaken on its own
+        /// </summary>
+        public ScreenshotPlan SameViewAs { get; set; }
+
         private string _status = "Not captured";
         public string Status { get => _status; set => SetProperty(ref _status, value); }
 
