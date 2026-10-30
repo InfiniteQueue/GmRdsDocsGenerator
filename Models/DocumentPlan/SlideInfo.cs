@@ -60,15 +60,20 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
     internal class CommentLine : ObservableObject
     {
-        public CommentLine(string label, string value)
+        /// <param name="part"> The object the line describes </param>
+        public CommentLine(string label, ITxObject part, string value)
         {
             _label = label;
             _value = value;
             Generated = (label, value);
+            SharedKey = $"{label} {part?.Id}";
         }
 
         /// <summary> The label and value the line was planned with, before any edits </summary>
         public (string Label, string Value) Generated { get; }
+
+        /// <summary> Lines with the same key, i.e. the same label for the same object, are one line shared by every slide printing it, so edits apply to all of them </summary>
+        public string SharedKey { get; }
 
         private string _label;
         public string Label { get => _label; set => SetProperty(ref _label, value); }

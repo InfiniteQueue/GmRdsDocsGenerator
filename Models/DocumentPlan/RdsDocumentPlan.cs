@@ -70,9 +70,9 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             List<CommentLine> Comments(ITxObject eoat)
             {
                 var lines = new List<CommentLine>();
-                if (toolChanger != null) lines.Add(new CommentLine("ATI", PartName(toolChanger)));
-                if (eoat != null) lines.Add(new CommentLine("EOAT", PartName(eoat)));
-                if (riser != null) lines.Add(new CommentLine("RISER", PartName(riser)));
+                if (toolChanger != null) lines.Add(new CommentLine("ATI", toolChanger, PartName(toolChanger)));
+                if (eoat != null) lines.Add(new CommentLine("EOAT", eoat, PartName(eoat)));
+                if (riser != null) lines.Add(new CommentLine("RISER", riser, PartName(riser)));
                 return lines;
             }
             //One slide per EOAT, showing only that EOAT. Without any, a single slide shows the robot as it is
@@ -141,7 +141,30 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             plan.Tabs.Add(new SlidesOverview(plan.Slides, plan.SlideChoices));
             plan.Tabs.Add(new HeaderInfo(plan));
             plan.Tabs.AddRange(plan.Slides.SelectMany(x => x.Tabs));
+            plan.ShareCommentLines(Enumerable.Empty<CommentLine>());
             return plan;
+        }
+
+        /// <summary>
+        /// Makes the slides printing a line for the same object share it, so the user's edits apply to all of them, see CommentLine.SharedKey.
+        /// Each EOAT has its own line, shared by its slides, while e.g. the riser's is shared by every slide
+        /// </summary>
+        /// <param name="preferred"> Used in place of the other lines with the same key, e.g. ones kept from an earlier plan with the user's edits </param>
+        void ShareCommentLines(IEnumerable<CommentLine> preferred)
+        {
+            var comments = Slides.SelectMany(x => x.InfoTabs.OfType<CommentsInfo>()).ToList();
+            var shared = new Dictionary<string, CommentLine>();
+            foreach (var line in preferred.Concat(comments.SelectMany(x => x.Lines)))
+            {
+                if (!shared.ContainsKey(line.SharedKey)) shared[line.SharedKey] = line;
+            }
+            foreach (var info in comments)
+            {
+                for (int i = 0; i < info.Lines.Count; i++)
+                {
+                    if (shared[info.Lines[i].SharedKey] != info.Lines[i]) info.Lines[i] = shared[info.Lines[i].SharedKey];
+                }
+            }
         }
 
         /// <summary>
@@ -162,6 +185,9 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
                     slide.KeepCommentsFrom(replacedSlide);
                 }
             }
+            //Slides with nothing to keep, e.g. one newly planned, take the edited lines the others kept
+            var previousLines = new HashSet<CommentLine>(previous.Slides.SelectMany(x => x.InfoTabs.OfType<CommentsInfo>()).SelectMany(x => x.Lines));
+            ShareCommentLines(Slides.SelectMany(x => x.InfoTabs.OfType<CommentsInfo>()).SelectMany(x => x.Lines).Where(previousLines.Contains).ToList());
             foreach (var choice in SlideChoices)
             {
                 if (previous.SlideChoices.FirstOrDefault(x => x.Name == choice.Name) is SlideChoice previousChoice) choice.KeepStateFrom(previousChoice);
