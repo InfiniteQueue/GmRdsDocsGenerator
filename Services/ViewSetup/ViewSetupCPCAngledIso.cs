@@ -45,6 +45,9 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             HideUnwantedParts();
             ZoomToFitWithMargin(viewer);
 
+            var graphicViewer = TxApplication.ViewersManager.GraphicViewer;
+            if (graphicViewer.CameraDistance < 20000) graphicViewer.CameraDistance = 20000;
+
             DisplayCategories(ObjCategories.Tooling, ObjCategories.OtherRobotsContainers, ObjCategories.Fencing);
 
             //foreach (var item in viewStateRegistry.Categories[ObjCategories.MainRobotContainers]) ((ITxDisplayableObject)item).RestoreColor();

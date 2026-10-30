@@ -45,7 +45,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             ZoomToFitWithMargin(viewer);
 
             var graphicViewer = TxApplication.ViewersManager.GraphicViewer;
-            if (graphicViewer.CameraDistance < 2000) graphicViewer.CameraDistance = 2000;
+            if (graphicViewer.CameraDistance < 20000) graphicViewer.CameraDistance = 20000;
 
             DisplayCategories(ObjCategories.Tooling, ObjCategories.OtherRobotsContainers, ObjCategories.Fencing);
 
