@@ -154,6 +154,47 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
             if ((sender as FrameworkElement)?.DataContext is CollectionViewGroup group && group.Name is SlidePlan slide && Plan != null) ShowSlidePreview(slide);
         }
 
+        /// <summary> Wheel movement not yet turned into a step, so touchpads, which scroll in small amounts, step once per notch's worth </summary>
+        int wheelDelta;
+
+        /// <summary> Scrolling anywhere on the control moves to the next or previous tab, except in an open drop-down list, which scrolls as usual </summary>
+        private void Control_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (busy || Plan == null || Mouse.Captured is ComboBox) return;
+            e.Handled = true;
+            wheelDelta += e.Delta;
+            var steps = wheelDelta / Mouse.MouseWheelDeltaForOneLine;
+            wheelDelta -= steps * Mouse.MouseWheelDeltaForOneLine;
+            //Scrolling down gives a negative delta and moves down the list
+            if (steps != 0) StepTab(-steps);
+        }
+
+        /// <summary>
+        /// Selects the tab the given number of tabs after the selected one, or before it when negative, skipping the tabs of slides left out of the document
+        /// and stopping at the first and last tabs. From a slide's preview, the first step down is to the slide's first tab
+        /// </summary>
+        void StepTab(int steps)
+        {
+            if (!(lstTabs.ItemsSource is CollectionView view) || view.Groups == null) return;
+            var tabs = view.Groups.OfType<CollectionViewGroup>().SelectMany(group => group.Items.OfType<IDocumentPlanTab>()).ToList();
+            int position;
+            if (lstTabs.SelectedItem is IDocumentPlanTab selected) position = tabs.IndexOf(selected);
+            else if (ctlContent.Content is SlidePreview preview && tabs.FindIndex(x => x.Slide == preview.Slide) is int first && first >= 0) position = steps > 0 ? first - 1 : first;
+            else position = steps > 0 ? -1 : tabs.Count;
+
+            var direction = Math.Sign(steps);
+            IDocumentPlanTab target = null;
+            for (int i = position + direction, left = Math.Abs(steps); i >= 0 && i < tabs.Count && left > 0; i += direction)
+            {
+                if (!(tabs[i].Slide?.Include ?? true)) continue;
+                target = tabs[i];
+                left--;
+            }
+            if (target == null) return;
+            lstTabs.SelectedItem = target;
+            lstTabs.ScrollIntoView(target);
+        }
+
         private void PreviewElement_Click(object sender, RoutedEventArgs e)
         {
             if (!((sender as FrameworkElement)?.DataContext is SlidePreviewElement element) || element.Tab == null) return;
