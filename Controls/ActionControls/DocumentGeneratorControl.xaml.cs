@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
 using GmRdsDocsGenerator.Models;
 using GmRdsDocsGenerator.Models.DocumentPlan;
 using Microsoft.Win32;
@@ -157,10 +158,19 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
         /// <summary> Wheel movement not yet turned into a step, so touchpads, which scroll in small amounts, step once per notch's worth </summary>
         int wheelDelta;
 
-        /// <summary> Scrolling anywhere on the control moves to the next or previous tab, except in an open drop-down list, which scrolls as usual </summary>
+        /// <summary>
+        /// Scrolling on the control moves to the next or previous tab, except over something that scrolls itself, e.g. the tab list once it's too long to fit,
+        /// or an open drop-down list, which scroll as usual
+        /// </summary>
         private void Control_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
             if (busy || Plan == null || Mouse.Captured is ComboBox) return;
+            //Text boxes and the like have scroll viewers with nothing to scroll, so they still change tab
+            for (var element = e.OriginalSource as DependencyObject; element != null && element != this;
+                element = element is Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element))
+            {
+                if (element is ScrollViewer viewer && viewer.ScrollableHeight > 0) return;
+            }
             e.Handled = true;
             wheelDelta += e.Delta;
             var steps = wheelDelta / Mouse.MouseWheelDeltaForOneLine;
