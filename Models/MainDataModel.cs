@@ -26,10 +26,10 @@ namespace GmRdsDocsGenerator.Models
         private string _supplierName;
             [ObservableProperty]
         public string SupplierName { get => _supplierName; set => SetProperty(ref _supplierName, value); }
-        private string _supplierContact;
+        private string _supplierContact = "SMC Design";
             [ObservableProperty]
         public string SupplierContact { get => _supplierContact; set => SetProperty(ref _supplierContact, value); }
-        private string _supplierPhone;
+        private string _supplierPhone = "(+44) 115 940 0002";
             [ObservableProperty]
         public string SupplierPhone { get => _supplierPhone; set => SetProperty(ref _supplierPhone, value); }
         private DateTime _revisionDate;
