@@ -36,6 +36,27 @@ namespace GmRdsDocsGenerator.Models
 
         public ViewStateManager() { }
 
+        EoatJointPositions eoatJointPositions;
+        /// <summary> The main EOAT the joint positions were found for </summary>
+        List<ITxObject> eoatJointPositionsFor;
+        /// <summary>
+        /// Where the DCS views put the joints of the main EOAT. Found when first needed, and again only when the objects categorised as main EOAT change,
+        /// as it measures every joint
+        /// </summary>
+        public EoatJointPositions EoatJointPositions
+        {
+            get
+            {
+                var mainEoat = Categories[ObjCategories.MainEOAT].ToList();
+                if (eoatJointPositions == null || mainEoat.Count != eoatJointPositionsFor.Count || mainEoat.Except(eoatJointPositionsFor).Any())
+                {
+                    eoatJointPositions = EoatJointPositions.Find(Categories.Outermost(ObjCategories.MainEOAT));
+                    eoatJointPositionsFor = mainEoat;
+                }
+                return eoatJointPositions;
+            }
+        }
+
         public void GenerateDefaultDocumentViewState(SimObjectsModel mainObjects)
         {
             EnsureOriginalViewStateSet();
