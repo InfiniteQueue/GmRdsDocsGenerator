@@ -50,7 +50,7 @@ namespace GmRdsDocsGenerator.Models
                 var mainEoat = Categories[ObjCategories.MainEOAT].ToList();
                 if (eoatJointPositions == null || mainEoat.Count != eoatJointPositionsFor.Count || mainEoat.Except(eoatJointPositionsFor).Any())
                 {
-                    eoatJointPositions = EoatJointPositions.Find(Categories.Outermost(ObjCategories.MainEOAT));
+                    eoatJointPositions = EoatJointPositions.Find(Categories.Entries(ObjCategories.MainEOAT));
                     eoatJointPositionsFor = mainEoat;
                 }
                 return eoatJointPositions;
@@ -168,6 +168,17 @@ namespace GmRdsDocsGenerator.Models
                 else Categories.UnassignItem(obj);
             }
             Categories.ColorItemsWithin(objects);
+        }
+
+        /// <summary>
+        /// Removes some objects from their categories and assigns others to the category, e.g. an object's parts in place of the object.
+        /// Unassigned first, as that gives back each object's own colour and everything inside it, then the categorised objects within all of them are coloured again
+        /// </summary>
+        public void ReassignCategory(IList<ITxDisplayableObject> unassign, IList<ITxDisplayableObject> assign, ObjCategories category)
+        {
+            foreach (var obj in unassign) Categories.UnassignItem(obj);
+            foreach (var obj in assign) Categories.AssignItem(obj, category);
+            Categories.ColorItemsWithin(unassign.Concat(assign));
         }
     }
 }

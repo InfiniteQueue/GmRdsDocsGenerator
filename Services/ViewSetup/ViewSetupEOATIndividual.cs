@@ -33,7 +33,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             //Before framing, so the EOAT fit in the screenshot when opened
             OpenEoat(ShownEoat(Eoat));
-            DisplayAll(ShownEoat(Eoat));
+            DisplayAll(ShownEoatParts(Eoat));
 
             HideCables();
             HideUnwantedParts();

@@ -37,7 +37,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             //Zoomed to fit below, so only the displayed EOAT and their toolchangers are framed
             //Before framing, so the EOAT fit in the screenshot when opened
             OpenEoat(ShownEoat(Eoat));
-            DisplayAll(ShownEoat(Eoat));
+            DisplayAll(ShownEoatParts(Eoat));
             DisplayCategories(ObjCategories.MainEOATToolChangers);
 
 

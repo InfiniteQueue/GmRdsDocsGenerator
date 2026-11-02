@@ -167,11 +167,22 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         /// Taken from the categories rather than what's attached to the robot, so objects the user assigned are shown and framed
         /// </summary>
         protected List<ITxObject> ShownEoat(ITxObject eoat) =>
-            eoat != null ? new List<ITxObject> { eoat } : viewStateRegistry.Categories.Outermost(CategoryRegistry.ObjCategories.MainEOAT);
+            eoat != null ? new List<ITxObject> { eoat } : viewStateRegistry.Categories.Entries(CategoryRegistry.ObjCategories.MainEOAT);
 
-        /// <summary> The main robot's EOAT to hide when only the given one is shown, as EOAT inside the robot container are displayed along with it </summary>
-        protected List<ITxObject> OtherEoat(ITxObject eoat) => eoat == null ? new List<ITxObject>()
-            : viewStateRegistry.Categories.Outermost(CategoryRegistry.ObjCategories.MainEOAT).Where(x => !Equals(x, eoat)).ToList();
+        /// <summary> What to display of the EOAT ShownEoat gives: each one, or only its ticked parts when some were unticked in the category editor </summary>
+        protected List<ITxObject> ShownEoatParts(ITxObject eoat) =>
+            ShownEoat(eoat).SelectMany(x => viewStateRegistry.Categories.Members(CategoryRegistry.ObjCategories.MainEOAT, x)).Distinct().ToList();
+
+        /// <summary>
+        /// The main robot's EOAT to hide, as EOAT inside the robot container are displayed along with it: the others when only the given one is shown,
+        /// and the parts of the shown ones that were unticked in the category editor
+        /// </summary>
+        protected List<ITxObject> OtherEoat(ITxObject eoat)
+        {
+            var categories = viewStateRegistry.Categories;
+            var others = eoat == null ? new List<ITxObject>() : categories.Entries(CategoryRegistry.ObjCategories.MainEOAT).Where(x => !Equals(x, eoat)).ToList();
+            return others.Concat(ShownEoat(eoat).SelectMany(x => categories.UntickedParts(CategoryRegistry.ObjCategories.MainEOAT, x))).ToList();
+        }
 
         /// <summary> Gap left between the displayed objects and the edges of the view, as a fraction of its height (top and bottom) or width (sides) </summary>
         const double ZoomMargin = 0.04;

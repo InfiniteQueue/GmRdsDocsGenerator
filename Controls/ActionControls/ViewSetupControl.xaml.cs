@@ -84,7 +84,7 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
         private void EOATIndex(object sender, RoutedEventArgs e)
         {
             var newSetup = NewSetup<ViewSetupEOATIndividual>(StateManager);
-            newSetup.Eoat = StateManager.Categories?.Outermost(CategoryRegistry.ObjCategories.MainEOAT).FirstOrDefault();
+            newSetup.Eoat = StateManager.Categories?.Entries(CategoryRegistry.ObjCategories.MainEOAT).FirstOrDefault();
             StateManager.ActiveView = newSetup;
 
         }

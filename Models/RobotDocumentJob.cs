@@ -54,5 +54,12 @@ namespace GmRdsDocsGenerator.Models
             ViewStates.AssignCategory(objects.ToList(), category);
             CategoriesEdited?.Invoke(this, EventArgs.Empty);
         }
+
+        /// <summary> Moves the category from some objects to others in one edit, e.g. from an object to its parts, see ViewStateManager.ReassignCategory </summary>
+        public void ReassignCategory(IEnumerable<ITxDisplayableObject> unassign, IEnumerable<ITxDisplayableObject> assign, ObjCategories category)
+        {
+            ViewStates.ReassignCategory(unassign.ToList(), assign.ToList(), category);
+            CategoriesEdited?.Invoke(this, EventArgs.Empty);
+        }
     }
 }

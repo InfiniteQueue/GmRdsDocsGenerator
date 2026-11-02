@@ -24,11 +24,52 @@ namespace GmRdsDocsGenerator.Models
 
         public IEnumerable<ITxObject> this[ObjCategories category] => categoryLists.TryGetValue(category, out var value) ? value : Enumerable.Empty<ITxObject>();
 
-        /// <summary> The category's objects that aren't inside another of its objects, e.g. each EOAT when parts of one were also assigned, in the order they were assigned </summary>
-        public List<ITxObject> Outermost(ObjCategories category)
+        /// <summary>
+        /// The category's top-level entries, as the category editor lists them, e.g. each main EOAT: its objects that aren't inside another entry,
+        /// and objects split into their parts by unticking some of them, while any of their parts is still assigned. In the order their first objects were assigned.
+        /// An entry may only be in the category through its parts, see Members and UntickedParts
+        /// </summary>
+        public List<ITxObject> Entries(ObjCategories category)
         {
             var items = this[category].ToList();
-            return items.Where(item => !Ancestry(item).Skip(1).Any(items.Contains)).ToList();
+            var split = splitObjects.TryGetValue(category, out var objects) ? objects : new List<ITxObject>();
+            split.RemoveAll(obj => !items.Any(item => Ancestry(item).Contains(obj)));
+            var candidates = items.Concat(split).Distinct().ToList();
+            var listed = candidates.Where(candidate => !Ancestry(candidate).Skip(1).Any(candidates.Contains)).ToList();
+            return items.Select(item => listed.First(obj => Ancestry(item).Contains(obj))).Distinct().ToList();
+        }
+
+        /// <summary> Keeps the object listed after it was unassigned in favour of some of its parts, so the category editor still shows it with them inside </summary>
+        public void RememberSplit(ObjCategories category, ITxObject obj)
+        {
+            if (!splitObjects.TryGetValue(category, out var objects)) splitObjects[category] = objects = new List<ITxObject>();
+            if (!objects.Contains(obj)) objects.Add(obj);
+        }
+
+        /// <summary> See Entries </summary>
+        readonly Dictionary<ObjCategories, List<ITxObject>> splitObjects = new Dictionary<ObjCategories, List<ITxObject>>();
+
+        /// <summary> The objects in the category that make up the entry: the entry itself, or its ticked parts when some of its parts were unticked </summary>
+        public List<ITxObject> Members(ObjCategories category, ITxObject entry) => this[category].Where(item => Ancestry(item).Contains(entry)).ToList();
+
+        /// <summary> The entry's parts left out of the category by unticking them in the category editor, as the largest parts with nothing inside them in the category </summary>
+        public List<ITxObject> UntickedParts(ObjCategories category, ITxObject entry)
+        {
+            var items = this[category].ToList();
+            var unticked = new List<ITxObject>();
+            void Visit(ITxObject obj)
+            {
+                if (items.Contains(obj)) return;
+                if (!items.Any(item => Ancestry(item).Skip(1).Contains(obj)))
+                {
+                    unticked.Add(obj);
+                    return;
+                }
+                foreach (var part in (obj as ITxObjectCollection)?.GetDirectDescendants(new TxNoTypeFilter()).OfType<ITxDisplayableObject>().Cast<ITxObject>()
+                    ?? Enumerable.Empty<ITxObject>()) Visit(part);
+            }
+            Visit(entry);
+            return unticked;
         }
 
         public void AssignItem(ITxDisplayableObject obj, ObjCategories category)

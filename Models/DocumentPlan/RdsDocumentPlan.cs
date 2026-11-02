@@ -62,7 +62,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             if (job.MainData.RevisionNumber < 1) job.MainData.RevisionNumber = 1; //Releases start at 001
 
             //Everything is taken from the categories, so objects the user assigns are planned for, and their parts aren't planned separately
-            var mainEoat = categories.Outermost(ObjCategories.MainEOAT);
+            var mainEoat = categories.Entries(ObjCategories.MainEOAT);
             var toolChanger = categories[ObjCategories.MainRobotToolChanger].FirstOrDefault();
             //One in the robot's container if there is one, as the user may have assigned another
             var riser = categories[ObjCategories.MainRisers].OrderBy(x => SimObjectRetrieval.StepUpParents(x).Any(parent => parent == container) ? 0 : 1).FirstOrDefault();
