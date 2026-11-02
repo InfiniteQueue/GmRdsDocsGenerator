@@ -33,7 +33,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             ZoomToFitWithMargin(viewer);
 
             DisplayCategories(ObjCategories.Tooling, ObjCategories.OtherRobotsContainers, ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot,
-                ObjCategories.MainRobotToolChanger, ObjCategories.Fencing, ObjCategories.MainProduct);
+                ObjCategories.MainRobotToolChanger, ObjCategories.Fencing, ObjCategories.MainProduct, ObjCategories.OtherRobotProduct);
 
             RecolorCategories(ObjCategories.RestrictedVolume, ObjCategories.Tooling, ObjCategories.OtherRobotsContainers, ObjCategories.OtherTxRobots,
                 ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.MainRisers, ObjCategories.OtherRisers, ObjCategories.MainEOAT, ObjCategories.OtherEOAT, ObjCategories.MainEOATToolChangers, ObjCategories.Fencing, ObjCategories.MainProduct, ObjCategories.OtherRobotProduct);

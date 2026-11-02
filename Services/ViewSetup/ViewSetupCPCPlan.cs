@@ -48,7 +48,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             var graphicViewer = TxApplication.ViewersManager.GraphicViewer;
             if (graphicViewer.CameraDistance < 20000) graphicViewer.CameraDistance = 20000;
 
-            DisplayCategories(ObjCategories.Tooling, ObjCategories.OtherRobotsContainers, ObjCategories.Fencing);
+            DisplayCategories(ObjCategories.Tooling, ObjCategories.OtherRobotsContainers, ObjCategories.Fencing, ObjCategories.OtherRobotProduct);
 
             //foreach (var item in viewStateRegistry.Categories[ObjCategories.MainRobotContainers]) ((ITxDisplayableObject)item).RestoreColor();
             RecolorCategories(ObjCategories.CPCRestrictedZones, ObjCategories.CPCRestrictedZonesCSC, ObjCategories.CPCSharedZones, ObjCategories.CPCSharedZonesCSC,
