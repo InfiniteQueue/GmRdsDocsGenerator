@@ -32,12 +32,12 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             ZoomToFitWithMargin(viewer);
 
             DisplayCategories(ObjCategories.Tooling, ObjCategories.OtherRobotsContainers, ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot,
-                ObjCategories.MainRobotToolChanger, ObjCategories.Fencing, ObjCategories.RestrictedVolume);
+                ObjCategories.MainRobotToolChanger, ObjCategories.Fencing, ObjCategories.MainProduct);
 
             RecolorCategories(ObjCategories.RestrictedVolume, ObjCategories.Tooling, ObjCategories.OtherRobotsContainers, ObjCategories.OtherTxRobots,
-                ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.MainRisers, ObjCategories.OtherRisers, ObjCategories.MainEOAT, ObjCategories.OtherEOAT, ObjCategories.MainEOATToolChangers, ObjCategories.Fencing, ObjCategories.MainProduct, ObjCategories.OtherRobotProduct, ObjCategories.RestrictedVolume);
+                ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.MainRisers, ObjCategories.OtherRisers, ObjCategories.MainEOAT, ObjCategories.OtherEOAT, ObjCategories.MainEOATToolChangers, ObjCategories.Fencing, ObjCategories.MainProduct, ObjCategories.OtherRobotProduct);
             foreach (var item in viewStateRegistry.Categories[ObjCategories.MainRobotContainers]) ((ITxDisplayableObject)item).RestoreColor();
-            RecolorCategories(ObjCategories.MainEOAT, ObjCategories.OtherEOAT, ObjCategories.MainRisers, ObjCategories.OtherRisers);
+            RecolorCategories(ObjCategories.MainEOAT, ObjCategories.OtherEOAT, ObjCategories.MainRisers, ObjCategories.OtherRisers, ObjCategories.MainProduct);
 
             foreach(var volume in viewStateRegistry.Categories[ObjCategories.RestrictedVolume])
             {
