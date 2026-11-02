@@ -29,6 +29,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             DisplayAll(viewStateRegistry.Categories[ObjCategories.RestrictedVolume]);
 
             HideUnwantedParts();
+            MoveRobotStart();
             ZoomToFitWithMargin(viewer);
 
             DisplayCategories(ObjCategories.Tooling, ObjCategories.OtherRobotsContainers, ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot,
@@ -46,7 +47,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             HideCables();
 
-            MoveRobotStart();
 
             FeatureLineShadedView();
 

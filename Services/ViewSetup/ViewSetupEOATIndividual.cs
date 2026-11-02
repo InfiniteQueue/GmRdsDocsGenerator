@@ -52,6 +52,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             HideCables();
 
+
             RecolorCategory(ObjCategories.MainRisers);
             RecolorCategory(ObjCategories.MainEOAT);
 

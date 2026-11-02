@@ -54,9 +54,9 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             framed = viewStateRegistry.Categories[ObjCategories.MainRisers].Where(x => SimObjectRetrieval.StepUpParents(x).Contains(robotContainer))
                 .Concat(viewStateRegistry.Categories[ObjCategories.MainCapChanger])
                 .ToList();
+            MoveRobotHome();
             if (FramedReach() is Func<TxVector, double> reach) ZoomToFitShape(viewer, frameOrigin, reach, FrameBorder);
             else ZoomToFitWithMargin(viewer);
-            MoveRobotHome();
             FeatureLineShadedView();
         }
 

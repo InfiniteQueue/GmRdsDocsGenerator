@@ -42,6 +42,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             //foreach (var item in allCPC) ((ITxDisplayableObject)item).DisplayMode = TxDisplayMode.Shaded;
 
             HideUnwantedParts();
+            if (SyncPose) MoveRobotHome(); else MoveRobotStart();
             ZoomToFitWithMargin(viewer);
 
             var graphicViewer = TxApplication.ViewersManager.GraphicViewer;
@@ -58,7 +59,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             HideCables();
 
-            if (SyncPose) MoveRobotHome(); else MoveRobotStart();
 
             FeatureLineShadedView();
 

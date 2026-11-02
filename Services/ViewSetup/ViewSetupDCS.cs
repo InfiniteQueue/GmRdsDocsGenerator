@@ -51,6 +51,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 item.Transparency = 0.24705882370471954;
             }
 
+            MoveRobotHome();
+
             HideUnwantedParts();
             ZoomToFitWithMargin(graphicViewer);
 
@@ -88,7 +90,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             FeatureLineShadedView();
 
-            MoveRobotHome();
 
             BlankOverlappingDcs();
         }

@@ -45,8 +45,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             HideCables();
 
             HideUnwantedParts();
-            ZoomToFitWithMargin(viewer);
             MoveRobotHome();
+            ZoomToFitWithMargin(viewer);
             FeatureLineShadedView();
         }
 

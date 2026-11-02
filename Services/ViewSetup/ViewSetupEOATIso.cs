@@ -45,12 +45,12 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             HideCables();
 
             HideUnwantedParts();
+            MoveRobotHome();
             ZoomToFitWithMargin(viewer);
 
             RecolorCategory(ObjCategories.MainRisers);
             RecolorCategory(ObjCategories.MainEOAT);
 
-            MoveRobotHome();
 
             FeatureLineShadedView();
 
