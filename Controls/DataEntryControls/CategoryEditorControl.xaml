@@ -79,7 +79,7 @@
         <TextBlock DockPanel.Dock="Top" Margin="4,2" TextWrapping="Wrap" Foreground="Gray"
                    Text="Select objects in Process Simulate, or in this list, then assign them to a category. Objects get back the colour they had before they were categorised when they're unassigned."/>
         <!--Grouped by collection, then category. Every category has a hidden placeholder item, so empty ones are listed and objects can be assigned to any of them-->
-        <ListBox x:Name="lstObjects" SelectionMode="Extended" SelectionChanged="lstObjects_SelectionChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox x:Name="lstObjects" SelectionMode="Extended" SelectionChanged="lstObjects_SelectionChanged" PreviewKeyDown="lstObjects_PreviewKeyDown" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.ItemContainerStyle>
                 <Style TargetType="ListBoxItem">
                     <Style.Triggers>

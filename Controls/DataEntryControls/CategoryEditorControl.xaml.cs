@@ -115,6 +115,25 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
             AssignSelection(null);
         }
 
+        /// <summary> Delete removes the objects selected in the list from their categories, once the user confirms </summary>
+        private void lstObjects_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Delete) return;
+            //Handled either way, so the key goes no further than the list
+            e.Handled = true;
+            if (Job?.ViewStates?.Categories == null) return;
+            var objects = lstObjects.SelectedItems.OfType<CategoryObjectItem>().Where(x => !x.IsPlaceholder).Select(x => x.Object).OfType<ITxDisplayableObject>().Distinct().ToList();
+            if (objects.Count == 0) return;
+
+            const int listed = 10;
+            var names = string.Join(Environment.NewLine, objects.Take(listed).Select(x => "• " + ((ITxObject)x).Name))
+                + (objects.Count > listed ? $"{Environment.NewLine}…and {objects.Count - listed} more" : string.Empty);
+            var answer = MessageBox.Show(Window.GetWindow(this),
+                $"Unassign all categories from {(objects.Count == 1 ? "this object" : $"these {objects.Count} objects")}?{Environment.NewLine}{Environment.NewLine}{names}",
+                "Unassign categories", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+            if (answer == MessageBoxResult.Yes) AssignObjects(objects, null);
+        }
+
         /// <param name="category"> Null to remove the selected objects from their categories </param>
         void AssignSelection(CategoryEntry category)
         {
@@ -125,7 +144,12 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
                 txtStatus.Text = "Select objects in Process Simulate or in the list first";
                 return;
             }
+            AssignObjects(objects, category);
+        }
 
+        /// <param name="category"> Null to remove the objects from their categories </param>
+        void AssignObjects(List<ITxDisplayableObject> objects, CategoryEntry category)
+        {
             Mouse.OverrideCursor = Cursors.Wait;
             try
             {
