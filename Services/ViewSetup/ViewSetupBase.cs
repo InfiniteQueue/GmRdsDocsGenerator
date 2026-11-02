@@ -327,21 +327,32 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             manager.ExecuteCommand("GraphicViewer.FLShadedView");
         }
 
-        protected void MoveRobotHome()
+        protected void MoveRobotHome(bool applyToAllRobots = false)
         {
             var robot = viewStateRegistry.Categories[CategoryRegistry.ObjCategories.MainTxRobot].FirstOrDefault() as TxRobot;
-            TxPose homePose = robot?.PoseList.FirstOrDefault(x => x.Name.ToLower() == "home") as TxPose;
+            MoveRobotToPose(robot, "home");
 
-            if (homePose != null && robot != null) robot.CurrentPose = homePose.PoseData;
+            if (applyToAllRobots)
+            {
+                foreach(var otherRobot in viewStateRegistry.Categories[CategoryRegistry.ObjCategories.OtherTxRobots]) MoveRobotToPose(otherRobot as TxRobot, "home");
+            }
         }
 
-
-        protected void MoveRobotStart()
+        protected void MoveRobotStart(bool applyToAllRobots = false)
         {
             var robot = viewStateRegistry.Categories[CategoryRegistry.ObjCategories.MainTxRobot].FirstOrDefault() as TxRobot;
-            TxPose homePose = robot?.PoseList.FirstOrDefault(x => x.Name.ToLower() == "start") as TxPose;
+            MoveRobotToPose(robot, "start");
 
-            if (homePose != null && robot != null) robot.CurrentPose = homePose.PoseData;
+            if (applyToAllRobots)
+            {
+                foreach (var otherRobot in viewStateRegistry.Categories[CategoryRegistry.ObjCategories.OtherTxRobots]) MoveRobotToPose(otherRobot as TxRobot, "start");
+            }
+        }
+
+        private void MoveRobotToPose(TxRobot robot, string poseName)
+        {
+            TxPose foundPose = robot?.PoseList.FirstOrDefault(x => x.Name.ToLower() == "home") as TxPose;
+            if (foundPose != null && robot != null) robot.CurrentPose = foundPose.PoseData;
         }
 
     }
