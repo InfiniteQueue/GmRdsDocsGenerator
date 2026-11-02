@@ -67,6 +67,25 @@ namespace GmRdsDocsGenerator.Models
 
             Categories = new CategoryRegistry();
             AssignDefaultCategories(mainObjects, objectLists);
+            ApplyDocumentDisplay();
+        }
+
+        /// <summary> Categories whose objects the document view never shows </summary>
+        static readonly ObjCategories[] AlwaysHidden = { ObjCategories.MainInternalDcs, ObjCategories.OtherInternalDcs };
+
+        /// <summary>
+        /// Displays every categorised object, including any hidden in the study, then hides the operations, the frames and the robots' internal DCS,
+        /// as displaying an object displays everything inside it
+        /// </summary>
+        void ApplyDocumentDisplay()
+        {
+            if (Categories != null)
+            {
+                foreach (var category in Enum.GetValues(typeof(ObjCategories)).Cast<ObjCategories>().Except(AlwaysHidden))
+                {
+                    foreach (var item in Categories[category].OfType<ITxDisplayableObject>()) item.Display();
+                }
+            }
 
             foreach (var item in TxApplication.ActiveDocument.OperationRoot.GetDirectDescendants(new TxTypeFilter(typeof(ITxDisplayableObject))).OfType<ITxDisplayableObject>()) item.Blank();
 
@@ -75,11 +94,10 @@ namespace GmRdsDocsGenerator.Models
                 ((ITxDisplayableObject)item).Blank();
             }
 
-            Debug.WriteLine("Blanking inbuilt dcs Items:");
-            foreach (var item in objectLists.InbuiltRobotDCS.OfType<ITxDisplayableObject>())
+            if (Categories == null) return;
+            foreach (var category in AlwaysHidden)
             {
-                Debug.WriteLine(item.Name);
-                item.Blank();
+                foreach (var item in Categories[category].OfType<ITxDisplayableObject>()) item.Blank();
             }
         }
 
@@ -129,10 +147,14 @@ namespace GmRdsDocsGenerator.Models
             }
         }
 
-        /// <summary> Shows the display as it was before the document view was generated, with the categorised objects in their category colours </summary>
+        /// <summary>
+        /// Shows the display as it was before the document view was generated, with every categorised object displayed in its category colour,
+        /// and the operations, frames and internal DCS hidden as they were when it was generated
+        /// </summary>
         public void LoadDocumentView()
         {
             LoadOriginalView();
+            ApplyDocumentDisplay();
             Categories?.ColorAllItems();
         }
 
