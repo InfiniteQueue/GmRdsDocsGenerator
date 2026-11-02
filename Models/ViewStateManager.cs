@@ -70,8 +70,11 @@ namespace GmRdsDocsGenerator.Models
             ApplyDocumentDisplay();
         }
 
-        /// <summary> Categories whose objects the document view never shows </summary>
-        static readonly ObjCategories[] AlwaysHidden = { ObjCategories.MainInternalDcs, ObjCategories.OtherInternalDcs };
+        /// <summary>
+        /// Categories whose objects the document view never shows. A property rather than a static field, as hot reload doesn't run the initialisers
+        /// of static fields it adds, which left a field null
+        /// </summary>
+        static ObjCategories[] AlwaysHidden => new[] { ObjCategories.MainInternalDcs, ObjCategories.OtherInternalDcs };
 
         /// <summary>
         /// Displays every categorised object, including any hidden in the study, then hides the operations, the frames and the robots' internal DCS,

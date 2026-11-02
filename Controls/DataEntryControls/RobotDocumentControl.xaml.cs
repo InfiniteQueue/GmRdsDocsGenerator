@@ -88,6 +88,8 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
             }
             catch (Exception ex)
             {
+                Mouse.OverrideCursor = null;
+                MessageBox.Show($"Couldn't set up the document for {robot.Name}: \n{ex.Message} \n{ex.StackTrace}");
                 txtRobotStatus.Text = $"Couldn't set up the document for {robot.Name}: {ex.Message}";
                 return;
             }
