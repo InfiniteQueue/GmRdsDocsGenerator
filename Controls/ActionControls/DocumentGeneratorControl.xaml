@@ -214,7 +214,10 @@
 
         <DataTemplate DataType="{x:Type Plan:SlidesOverview}">
             <StackPanel Margin="4">
-                <TextBlock Margin="2" TextWrapping="Wrap" Text="Slides in the document. Untick any to leave out before taking the screenshots, as only the ticked slides' screenshots are taken. The list follows the categories, and the DCS slides start ticked when the robot uses DCS. Unticked slides' tabs are disabled. Each user frame has one slide, of the kind chosen from its drop-down."/>
+                <TextBlock Margin="2" TextWrapping="Wrap" xml:space="preserve" Foreground="DarkSlateGray">
+Check slides to include in the document. 
+This list is autopopulated from assigned categories and detected UFrames.
+                    </TextBlock>
                 <ItemsControl ItemsSource="{Binding Items}">
                     <ItemsControl.Resources>
                         <DataTemplate DataType="{x:Type Plan:SlidePlan}">
