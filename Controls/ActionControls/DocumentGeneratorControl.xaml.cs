@@ -125,7 +125,6 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
         void UpdateActions()
         {
             var hasPlan = Plan != null;
-            btnDocumentView.IsEnabled = hasPlan;
             btnExport.IsEnabled = hasPlan;
         }
 
@@ -241,7 +240,7 @@ namespace GmRdsDocsGenerator.Controls.ActionControls
 
         private void SetUpView_Click(object sender, RoutedEventArgs e)
         {
-            RunScreenshotAction(sender, x => Plan.SetUpViewWithSetupCamera(x), "view set up, adjust it in Process Simulate then take a new screenshot");
+            RunScreenshotAction(sender, x => Plan.SetUpViewWithSetupCamera(x), "view set up, adjust it in Process Simulate then Capture");
         }
 
         private void TakeScreenshot_Click(object sender, RoutedEventArgs e)

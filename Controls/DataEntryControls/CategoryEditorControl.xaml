@@ -69,7 +69,7 @@
     <DockPanel>
         <DockPanel DockPanel.Dock="Top">
             <WrapPanel DockPanel.Dock="Left">
-                <Button Content="Load document view" Click="LoadDocumentView_Click"
+                <Button Content="Reload document view" Click="LoadDocumentView_Click"
                         ToolTip="Shows the display as it was before the document was started, with the categorised objects in their category colours"/>
                 <Button Content="Unassign selected" Click="UnassignSelected_Click"
                         ToolTip="Removes the objects selected in Process Simulate from their categories and gives them back the colour they had before they were categorised"/>

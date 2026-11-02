@@ -31,9 +31,10 @@
         <DataTemplate DataType="{x:Type Plan:ScreenshotPlan}">
             <DockPanel Margin="4">
                 <WrapPanel DockPanel.Dock="Top">
-                    <Button Content="Set up view" Click="SetUpView_Click" ToolTip="Applies this view's setup again, so it can be adjusted in Process Simulate. Forgets any saved camera"/>
-                    <Button Content="Take new screenshot" Click="TakeScreenshot_Click" ToolTip="Replaces the screenshot with the graphic viewer as it is now, and saves the camera for Take all screenshots"/>
-                    <Button Content="Set up and take screenshot" Click="SetUpAndTakeScreenshot_Click" ToolTip="Applies this view's setup and replaces the screenshot. Forgets any saved camera"/>
+                    <Button Content="Set Up" Click="SetUpView_Click" ToolTip="Applies this view's setup again, so it can be adjusted in Process Simulate. Forgets any saved camera"/>
+                    <Button Content="Capture" Click="TakeScreenshot_Click" ToolTip="Replaces the screenshot with the graphic viewer as it is now, and saves the camera for Take all screenshots"/>
+                    <Button Content="Set Up+Capture" Click="SetUpAndTakeScreenshot_Click" ToolTip="Applies this view's setup and replaces the screenshot. Forgets any saved camera"/>
+                    <Button Content="Reload Document View" Click="DocumentView_Click" ToolTip="Puts the display back as it was before the document was started"/>
                     <StackPanel Orientation="Horizontal" Visibility="{Binding HasClockwiseTurns, Converter={StaticResource BoolToVisibility}}">
                         <Label Content="Clockwise turns:" VerticalAlignment="Center"/>
                         <ComboBox ItemsSource="{Binding ClockwiseTurnOptions}" SelectedItem="{Binding ClockwiseTurns}" VerticalAlignment="Center" MinWidth="40"/>
@@ -41,7 +42,7 @@
                 </WrapPanel>
                 <TextBlock DockPanel.Dock="Top" Margin="2" Text="{Binding Status}"/>
                 <TextBlock DockPanel.Dock="Top" Margin="2" TextWrapping="Wrap" Foreground="Gray"
-                           Text="To change this screenshot, set up the view, adjust it in Process Simulate, then take a new screenshot."/>
+                           Text="To change this screenshot, Set Up the view, adjust it in Process Simulate, then Capture."/>
                 <Border Background="{StaticResource Checkerboard}" BorderBrush="LightGray" BorderThickness="1" Margin="2">
                     <Image Source="{Binding Preview}" Stretch="Uniform"/>
                 </Border>
@@ -370,7 +371,6 @@
         <DockPanel DockPanel.Dock="Top">
             <WrapPanel x:Name="pnlActions" DockPanel.Dock="Left">
                 <Button x:Name="btnCaptureAll" Content="Take all screenshots" Click="CaptureAll_Click" ToolTip="Sets up and captures every screenshot of the ticked slides"/>
-                <Button x:Name="btnDocumentView" Content="Return to document view" Click="DocumentView_Click" IsEnabled="False"/>
                 <Button x:Name="btnExport" Content="Export PowerPoint..." Click="Export_Click" IsEnabled="False"/>
             </WrapPanel>
             <TextBlock x:Name="txtStatus" VerticalAlignment="Center" Margin="6,0" TextTrimming="CharacterEllipsis"/>
