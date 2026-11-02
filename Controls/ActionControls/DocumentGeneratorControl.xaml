@@ -249,7 +249,8 @@ This list is autopopulated from assigned categories and detected UFrames.
                 <!--Its own size scope, so the version's label isn't as wide as the labels of the fields below-->
                 <StackPanel Orientation="Horizontal" Grid.IsSharedSizeScope="True" Margin="2,8,2,2">
                     <CheckBox Content="DCS required" IsChecked="{Binding Plan.DcsRequired}" Margin="6,4,12,4" VerticalAlignment="Center"/>
-                    <DataEntryControls:FieldEntry Title="DCS Version:" Value="{Binding MainData.DCSVersion, Mode=TwoWay}"/>
+                    <!--Greyed out while DCS isn't required, as the version is then left blank in the document. What was typed is kept for when it's ticked again-->
+                    <DataEntryControls:FieldEntry Title="DCS Version:" Value="{Binding MainData.DCSVersion, Mode=TwoWay}" IsEnabled="{Binding Plan.DcsRequired}"/>
                 </StackPanel>
             </StackPanel>
         </DataTemplate>

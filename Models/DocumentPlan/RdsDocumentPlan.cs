@@ -351,7 +351,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
                 ["ROBOT_NAME"] = MainData.RobotName,
                 ["ROBOT_MODEL"] = MainData.RobotModel,
                 ["DCS_REQUIRED"] = DcsRequired ? "YES" : "NO",
-                ["DCS_VERSION"] = MainData.DCSVersion,
+                ["DCS_VERSION"] = DcsRequired ? MainData.DCSVersion : string.Empty, //Blank when DCS isn't used
                 ["PLANT_NAME"] = MainData.PlantName,
                 ["SUPPLIER_NAME"] = MainData.SupplierName,
                 ["SUPPLIER_CONTACT"] = MainData.SupplierContact,
