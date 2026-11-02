@@ -351,7 +351,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
         private void MoveRobotToPose(TxRobot robot, string poseName)
         {
-            TxPose foundPose = robot?.PoseList.FirstOrDefault(x => x.Name.ToLower() == "home") as TxPose;
+            TxPose foundPose = robot?.PoseList.FirstOrDefault(x => x.Name.ToLower() == poseName) as TxPose;
             if (foundPose != null && robot != null) robot.CurrentPose = foundPose.PoseData;
         }
 
