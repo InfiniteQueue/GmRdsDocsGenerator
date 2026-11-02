@@ -239,11 +239,6 @@ This list is autopopulated from assigned categories and detected UFrames.
                 <TextBlock Margin="2" TextWrapping="Wrap" Text="Printed in the header of every slide."/>
                 <DataEntryControls:FieldEntry Title="Robot Name:" Value="{Binding MainData.RobotName, Mode=TwoWay}"/>
                 <DataEntryControls:FieldEntry Title="Robot Model:" Value="{Binding MainData.RobotModel, Mode=TwoWay}"/>
-                <!--Its own size scope, so the version's label isn't as wide as the labels of the fields below-->
-                <StackPanel Orientation="Horizontal" Grid.IsSharedSizeScope="True">
-                    <CheckBox Content="DCS required" IsChecked="{Binding Plan.DcsRequired}" Margin="6,4,12,4" VerticalAlignment="Center"/>
-                    <DataEntryControls:FieldEntry Title="DCS Version:" Value="{Binding MainData.DCSVersion, Mode=TwoWay}"/>
-                </StackPanel>
                 <DataEntryControls:FieldEntry Title="Plant Name:" Value="{Binding MainData.PlantName, Mode=TwoWay}"/>
                 <DataEntryControls:FieldEntry Title="Supplier Name:" Value="{Binding MainData.SupplierName, Mode=TwoWay}"/>
                 <DataEntryControls:FieldEntry Title="Supplier Contact Name:" Value="{Binding MainData.SupplierContact, Mode=TwoWay}"/>
@@ -251,6 +246,11 @@ This list is autopopulated from assigned categories and detected UFrames.
                 <!--StringFormat only formats the shown date; typed text is parsed in the binding's culture, which is US (month first) unless set-->
                 <DataEntryControls:FieldEntry Title="Revision Date:" Value="{Binding MainData.RevisionDate, Mode=TwoWay, StringFormat=dd/MM/yyyy, ConverterCulture=en-GB}"/>
                 <DataEntryControls:FieldEntry Title="Revision Number:" Value="{Binding MainData.RevisionNumber, Mode=TwoWay}"/>
+                <!--Its own size scope, so the version's label isn't as wide as the labels of the fields below-->
+                <StackPanel Orientation="Horizontal" Grid.IsSharedSizeScope="True" Margin="2,8,2,2">
+                    <CheckBox Content="DCS required" IsChecked="{Binding Plan.DcsRequired}" Margin="6,4,12,4" VerticalAlignment="Center"/>
+                    <DataEntryControls:FieldEntry Title="DCS Version:" Value="{Binding MainData.DCSVersion, Mode=TwoWay}"/>
+                </StackPanel>
             </StackPanel>
         </DataTemplate>
 
