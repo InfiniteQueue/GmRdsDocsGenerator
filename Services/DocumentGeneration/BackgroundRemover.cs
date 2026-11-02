@@ -43,6 +43,9 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             }
         }
 
+        /// <summary> The part of an image with a transparent background that has content, with the same padding as RemoveBackground, or the whole image if it's all transparent </summary>
+        public static Rectangle OpaqueBounds(Bitmap image) => ContentBounds(ReadPixels(image), image.Width, image.Height);
+
         /// <summary> The tight bounds of everything in the image that isn't background, or null if there's only background </summary>
         public static Rectangle? FindContent(Bitmap source)
         {

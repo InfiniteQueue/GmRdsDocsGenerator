@@ -88,6 +88,9 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         /// Crops to the space a bracket rotating around the wrist sweeps through, so it's fully visible whatever its rotation,
         /// plus BracketBorder around it
         /// </summary>
+        /// <summary> The region still crops off what's beyond the bracket's sweep, but the slide places the screenshot by its content, so the border is trimmed </summary>
+        public override bool TrimCaptureRegion => true;
+
         public override RectangleF? CaptureRegion(TxGraphicViewer viewer)
         {
             if (toolchanger == null || !(BracketReach(toolchanger) is Func<TxVector, double> reach)) return null;

@@ -36,7 +36,8 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
 
         /// <summary> Renders the current view at the viewer's aspect ratio, so the framing matches what's shown in Process Simulate </summary>
         /// <param name="region"> Part of the view to keep, as fractions of the viewer's width and height, or null to keep all the content </param>
-        public static ViewerCapture Take(int width = DefaultWidth, RectangleF? region = null)
+        /// <param name="trimRegion"> Trims the transparent space the region leaves around the content </param>
+        public static ViewerCapture Take(int width = DefaultWidth, RectangleF? region = null, bool trimRegion = false)
         {
             var viewer = TxApplication.ViewersManager.GraphicViewer;
             var viewport = ViewportSize(viewer);
@@ -61,6 +62,17 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
                         image.Dispose();
                         image = cropped;
                         cropRect = regionPixels;
+                    }
+                    if (trimRegion)
+                    {
+                        var content = BackgroundRemover.OpaqueBounds(image);
+                        if (content.Size != image.Size)
+                        {
+                            var trimmed = image.Clone(content, PixelFormat.Format32bppArgb);
+                            image.Dispose();
+                            image = trimmed;
+                            cropRect = new Rectangle(cropRect.X + content.X, cropRect.Y + content.Y, content.Width, content.Height);
+                        }
                     }
                 }
                 var capture = new ViewerCapture(viewer, image, cropRect, raw.Width / viewport.Width, raw.Height / viewport.Height);

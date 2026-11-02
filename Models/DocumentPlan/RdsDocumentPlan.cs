@@ -243,7 +243,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         /// <param name="sameView"> Other screenshots of the same view, given the same image </param>
         public void Capture(ScreenshotPlan screenshot, IEnumerable<ScreenshotPlan> sameView = null)
         {
-            using (var capture = ViewerCapture.Take(region: screenshot.Setup.CaptureRegion(TxApplication.ViewersManager.GraphicViewer)))
+            using (var capture = ViewerCapture.Take(region: screenshot.Setup.CaptureRegion(TxApplication.ViewersManager.GraphicViewer), trimRegion: screenshot.Setup.TrimCaptureRegion))
             {
                 screenshot.SetImage(capture);
                 foreach (var other in sameView ?? Enumerable.Empty<ScreenshotPlan>())

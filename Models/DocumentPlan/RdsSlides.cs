@@ -14,11 +14,10 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     internal class SyncPoseSlide : SlidePlan
     {
         static readonly RectangleF IsoRegion = Region(0.10f, 1.12f, 4.95f, 5.85f);
-        static readonly RectangleF ToolChangerRegion = Region(8.15f, 0.75f, 9.95f, 2.45f);
         static readonly RectangleF RearRegion = Region(5.05f, 1.12f, 9.90f, 5.85f);
-        //With a toolchanger picture in the top right, the rear view goes either to its left or below it, whichever lets it be larger
-        static readonly RectangleF RearRegionLeftOfToolChanger = Region(5.05f, 1.12f, 8.10f, 5.85f);
+        //With a toolchanger picture, the rear view goes below it, and the toolchanger picture sits in the top right corner above the rear view's picture
         static readonly RectangleF RearRegionBelowToolChanger = Region(5.05f, 2.50f, 9.90f, 5.85f);
+        const float ToolChangerLeft = 8.15f, ToolChangerTop = 0.75f;
 
         /// <param name="eoat"> The only one of the main robot's EOAT shown, or null to show all of them. Identifies the slide, as its screenshots only apply to it </param>
         public SyncPoseSlide(ViewStateManager viewStates, string tabName, ITxObject eoat, bool hasToolChanger, IEnumerable<CommentLine> comments)
@@ -48,8 +47,12 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         {
             AddTitle(slide, Title);
             PlaceScreenshot(slide, Iso, IsoRegion);
-            if (ToolChangerFront != null) PlaceScreenshot(slide, ToolChangerFront, ToolChangerRegion);
-            PlaceScreenshot(slide, RearIso, RearIsoRegion());
+            if (ToolChangerFront != null)
+            {
+                if (ToolChangerFront.Png != null) slide.AddPicture(ToolChangerFront.Png, ToolChangerBounds(), ToolChangerFront.Name);
+                else AddPlaceholder(slide, ToolChangerRegion(), $"Screenshot missing: {ToolChangerFront.Name}");
+            }
+            PlaceScreenshot(slide, RearIso, RearIsoRegion);
             AddCommentsBox(slide, Comments.GetText());
         }
 
@@ -57,19 +60,23 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         {
             yield return PreviewTitle(Title);
             yield return PreviewScreenshot(Iso, IsoRegion);
-            if (ToolChangerFront != null) yield return PreviewScreenshot(ToolChangerFront, ToolChangerRegion);
-            yield return PreviewScreenshot(RearIso, RearIsoRegion());
+            if (ToolChangerFront != null) yield return new ScreenshotPreview(ToolChangerFront.Png != null ? ToolChangerBounds() : ToolChangerRegion(), ToolChangerFront);
+            yield return PreviewScreenshot(RearIso, RearIsoRegion);
             foreach (var element in PreviewCommentsBox(Comments)) yield return element;
         }
 
-        RectangleF RearIsoRegion()
-        {
-            if (ToolChangerFront == null) return RearRegion;
-            if (RearIso.Png != null && Area(Fit(RearIso, RearRegionBelowToolChanger)) > Area(Fit(RearIso, RearRegionLeftOfToolChanger))) return RearRegionBelowToolChanger;
-            return RearRegionLeftOfToolChanger;
-        }
+        RectangleF RearIsoRegion => ToolChangerFront == null ? RearRegion : RearRegionBelowToolChanger;
 
-        static float Area(RectangleF rect) => rect.Width * rect.Height;
+        /// <summary> The space for the toolchanger picture: from the top right corner of the slide's content down to the top of the rear view's picture </summary>
+        RectangleF ToolChangerRegion() => Region(ToolChangerLeft, ToolChangerTop, SlideWidth, (PictureBounds(RearIso, RearIsoRegion) ?? RearIsoRegion).Top);
+
+        /// <summary> The toolchanger picture as large as fits its region, with its right edge on the slide's and its bottom edge on the top of the rear view's picture </summary>
+        RectangleF ToolChangerBounds()
+        {
+            var region = ToolChangerRegion();
+            var fitted = Fit(ToolChangerFront, region);
+            return new RectangleF(region.Right - fitted.Width, region.Bottom - fitted.Height, fitted.Width, fitted.Height);
+        }
     }
 
     /// <summary> The robot side of the toolchanger on the left and the EOAT mounted on it on the right </summary>

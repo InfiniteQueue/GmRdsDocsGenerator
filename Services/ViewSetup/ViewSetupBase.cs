@@ -264,6 +264,9 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         /// </summary>
         public virtual RectangleF? CaptureRegion(TxGraphicViewer viewer) => null;
 
+        /// <summary> Whether the transparent space CaptureRegion leaves around the content is trimmed from the screenshot </summary>
+        public virtual bool TrimCaptureRegion => false;
+
         /// <summary>
         /// How far the displayed geometry of an object reaches from origin along a direction, or NaN if none of it is displayed.
         /// Uses the tight box around the geometry, as CalculateBoundingBox can be far larger than the object, e.g. for kinematic devices
