@@ -42,7 +42,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             //foreach (var item in allCPC) ((ITxDisplayableObject)item).DisplayMode = TxDisplayMode.Shaded;
 
             HideUnwantedParts();
-            if (SyncPose) MoveRobotHome(); else MoveRobotStart();
+            if (SyncPose) MoveRobotHome(true); else MoveRobotStart(true);
             ZoomToFitWithMargin(viewer);
 
             var graphicViewer = TxApplication.ViewersManager.GraphicViewer;
