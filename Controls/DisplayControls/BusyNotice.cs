@@ -31,7 +31,7 @@ namespace GmRdsDocsGenerator.Controls.DisplayControls
                 Topmost = true,
                 BorderBrush = Brushes.DarkOrange,
                 BorderThickness = new Thickness(2),
-                Background = Brushes.White,
+                Background = Brushes.WhiteSmoke,
             };
             var content = new StackPanel
             {
