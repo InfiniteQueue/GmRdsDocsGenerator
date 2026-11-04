@@ -21,9 +21,6 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             var robotContainer = viewStateRegistry.Categories[Models.CategoryRegistry.ObjCategories.MainRobotContainers].FirstOrDefault();
             var robot = ((ITxObjectCollection)robotContainer).GetAllDescendants(new TxTypeFilter(typeof(ITxRobot))).FirstOrDefault() as TxRobot;
 
-            var homePose = (TxPose)robot.PoseList.FirstOrDefault(x => x.Name.ToLower() == "start");
-            robot.CurrentPose = homePose.PoseData;
-
             LookDownWithWorldYUp(viewer, robot.AbsoluteLocation.Translation);
 
             DisplayAll(viewStateRegistry.Categories[ObjCategories.RestrictedVolume]);
