@@ -20,7 +20,10 @@ namespace GmRdsDocsGenerator.Models
         public CategoryRegistry Categories { get; private set; }
 
         ViewSetupBase activeView;
-        /// <summary> Disposes the previous view, then sets up the assigned one. Assign null to return to the document view </summary>
+        /// <summary>
+        /// Disposes the previous view, then sets up the assigned one. Assign null to return to the document view.
+        /// While a view is set up, the working frame is kept out of shot, and leaving the views gives back the working frame and view mode they replaced
+        /// </summary>
         public ViewSetupBase ActiveView
         {
             get => activeView;
@@ -29,10 +32,105 @@ namespace GmRdsDocsGenerator.Models
                 var previous = activeView;
                 previous?.Dispose();
                 activeView = value;
-                if (activeView != null) activeView.Setup();
-                else if (previous != null) LoadDocumentView();
+                if (activeView != null)
+                {
+                    EnterViews();
+                    activeView.Setup();
+                    MoveWorkingFrameOutOfShot();
+                }
+                else if (previous != null)
+                {
+                    LoadDocumentView();
+                    LeaveViews();
+                }
             }
         }
+
+        /// <summary>
+        /// Disposes the active view without showing the document view, e.g. when the window closes, so the view's cleanup runs and the poses it set are put back,
+        /// and gives back the working frame and view mode
+        /// </summary>
+        public void CloseActiveView()
+        {
+            activeView?.Dispose();
+            activeView = null;
+            LeaveViews();
+        }
+
+        #region Working frame and view mode
+
+        /// <summary> The view mode commands the views switch between. Another mode can't be read, so it isn't given back </summary>
+        static readonly string[] ViewModeCommands = { "GraphicViewer.FLShadedView", "GraphicViewer.ShadedMode" };
+
+        /// <summary> How far in mm the working frame is moved from the camera, sideways and up, so it's out of shot. It can't be hidden </summary>
+        const double WorkingFrameDistance = 1e7;
+
+        bool inViews;
+        TxTransformation workingFrameBeforeViews;
+        string viewModeBeforeViews;
+
+        /// <summary> Records the working frame and view mode when the first view is set up from the document view </summary>
+        void EnterViews()
+        {
+            if (inViews) return;
+            inViews = true;
+            try
+            {
+                workingFrameBeforeViews = new TxTransformation(TxApplication.ActiveDocument.WorkingFrame);
+                viewModeBeforeViews = ViewModeCommands.FirstOrDefault(TxApplication.CommandsManager.IsCommandChecked);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Recording the working frame and view mode failed: {ex.Message}");
+            }
+        }
+
+        /// <summary> Gives back the working frame and view mode recorded by EnterViews </summary>
+        void LeaveViews()
+        {
+            if (!inViews) return;
+            inViews = false;
+            try
+            {
+                if (workingFrameBeforeViews != null) TxApplication.ActiveDocument.WorkingFrame = workingFrameBeforeViews;
+                if (viewModeBeforeViews != null) TxApplication.CommandsManager.ExecuteCommand(viewModeBeforeViews);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Giving back the working frame and view mode failed: {ex.Message}");
+            }
+            workingFrameBeforeViews = null;
+            viewModeBeforeViews = null;
+        }
+
+        /// <summary>
+        /// Moves the working frame far to the side of and above the camera, keeping its orientation, so it's out of shot whichever way the camera looks.
+        /// Called once a view is set up and again just before each capture, as the camera may have been moved since. Does nothing outside the views
+        /// </summary>
+        public void MoveWorkingFrameOutOfShot()
+        {
+            if (!inViews) return;
+            try
+            {
+                var camera = TxApplication.ViewersManager.GraphicViewer.CurrentCamera;
+                var forward = camera.ReferencePoint - camera.Position;
+                var right = TxVector.CrossProduct(forward, camera.UpVector);
+                right.Normalize();
+                var up = new TxVector(camera.UpVector);
+                up.Normalize();
+                var frame = new TxTransformation(TxApplication.ActiveDocument.WorkingFrame)
+                {
+                    Translation = camera.Position + right * WorkingFrameDistance + up * WorkingFrameDistance
+                };
+                TxApplication.ActiveDocument.WorkingFrame = frame;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Moving the working frame out of shot failed: {ex.Message}");
+            }
+        }
+
+        #endregion
 
         public ViewStateManager() { }
 
@@ -182,6 +280,8 @@ namespace GmRdsDocsGenerator.Models
         /// <summary> Shows the display as it was before the document view was generated, then deletes the snapshot of it from the study </summary>
         public void RestoreOriginalViewAndDeleteSnapshot()
         {
+            //The active view's cleanup has to run, or e.g. its view mode and poses stay as it set them
+            CloseActiveView();
             if (OriginalViewSnapshot == null) return;
             LoadOriginalView();
             if (OriginalViewSnapshot.IsValid() && OriginalViewSnapshot.CanBeDeleted) OriginalViewSnapshot.Delete();

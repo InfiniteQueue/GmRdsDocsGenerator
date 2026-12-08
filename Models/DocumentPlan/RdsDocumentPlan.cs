@@ -253,6 +253,8 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         /// <param name="sameView"> Other screenshots of the same view, given the same image </param>
         public void Capture(ScreenshotPlan screenshot, IEnumerable<ScreenshotPlan> sameView = null)
         {
+            //Again, as the user may have moved the camera since the view was set up
+            ViewStates.MoveWorkingFrameOutOfShot();
             using (var capture = ViewerCapture.Take(region: screenshot.Setup.CaptureRegion(TxApplication.ViewersManager.GraphicViewer), trimRegion: screenshot.Setup.TrimCaptureRegion))
             {
                 screenshot.SetImage(capture);
