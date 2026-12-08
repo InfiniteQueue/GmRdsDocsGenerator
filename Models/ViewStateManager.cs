@@ -66,8 +66,26 @@ namespace GmRdsDocsGenerator.Models
             var objectLists = SimObjectScanLists.GenerateNew();
 
             Categories = new CategoryRegistry();
+            robotProducts = mainObjects.Product.Cast<ITxObject>().ToList();
             AssignDefaultCategories(mainObjects, objectLists);
+            SyncEoatProducts();
             ApplyDocumentDisplay();
+        }
+
+        /// <summary> The products found attached to the main robot, which the main EOAT's products are matched from </summary>
+        List<ITxObject> robotProducts = new List<ITxObject>();
+
+        /// <summary> Gives each main EOAT entry without a product the one EoatProductMatcher finds, and drops the products of entries that are gone, see CategoryRegistry.SyncEoatProducts </summary>
+        void SyncEoatProducts()
+        {
+            Categories?.SyncEoatProducts((eoat, claimed) => EoatProductMatcher.Match(eoat, robotProducts, claimed));
+        }
+
+        /// <summary> Assigns the product to the main EOAT entry, so its slides show it, or leaves the entry without one when it's null </summary>
+        public void SetEoatProduct(ITxObject eoat, ITxObject product)
+        {
+            Categories.SetEoatProduct(eoat, product);
+            SyncEoatProducts();
         }
 
         /// <summary>
@@ -132,7 +150,7 @@ namespace GmRdsDocsGenerator.Models
                 .Where(x => !mainObjects.Product.Contains(x)) //The following category assignment should remove these anyway. This filtering is just additional safety
                 .OfType<ITxDisplayableObject>(), ObjCategories.OtherRobotProduct);
 
-            Categories.AssignItems(mainObjects.Product.OfType<ITxDisplayableObject>(), ObjCategories.MainProduct);
+            //The main robot's products are assigned to Main Product by matching them to its EOAT, see SyncEoatProducts
             Categories.AssignItems(objectLists.AllTooling.OfType<ITxDisplayableObject>(), ObjCategories.Tooling);
 
             Categories.AssignItem(mainObjects.RestrictedVolume as ITxDisplayableObject, ObjCategories.RestrictedVolume);
@@ -192,6 +210,7 @@ namespace GmRdsDocsGenerator.Models
                 if (category is ObjCategories assigned) Categories.AssignItem(obj, assigned);
                 else Categories.UnassignItem(obj);
             }
+            SyncEoatProducts();
             Categories.ColorItemsWithin(objects);
         }
 
@@ -203,6 +222,7 @@ namespace GmRdsDocsGenerator.Models
         {
             foreach (var obj in unassign) Categories.UnassignItem(obj);
             foreach (var obj in assign) Categories.AssignItem(obj, category);
+            SyncEoatProducts();
             Categories.ColorItemsWithin(unassign.Concat(assign));
         }
     }

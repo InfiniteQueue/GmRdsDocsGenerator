@@ -55,6 +55,13 @@ namespace GmRdsDocsGenerator.Models
             CategoriesEdited?.Invoke(this, EventArgs.Empty);
         }
 
+        /// <summary> Assigns the product to the main EOAT entry, so its slides show it, or leaves the entry without one when it's null </summary>
+        public void SetEoatProduct(ITxObject eoat, ITxObject product)
+        {
+            ViewStates.SetEoatProduct(eoat, product);
+            CategoriesEdited?.Invoke(this, EventArgs.Empty);
+        }
+
         /// <summary> Moves the category from some objects to others in one edit, e.g. from an object to its parts, see ViewStateManager.ReassignCategory </summary>
         public void ReassignCategory(IEnumerable<ITxDisplayableObject> unassign, IEnumerable<ITxDisplayableObject> assign, ObjCategories category)
         {

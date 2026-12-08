@@ -173,15 +173,21 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         protected List<ITxObject> ShownEoatParts(ITxObject eoat) =>
             ShownEoat(eoat).SelectMany(x => viewStateRegistry.Categories.Members(CategoryRegistry.ObjCategories.MainEOAT, x)).Distinct().ToList();
 
+        /// <summary> The products assigned to the EOAT ShownEoat gives, see CategoryRegistry.ProductOf </summary>
+        protected List<ITxObject> ShownEoatProducts(ITxObject eoat) =>
+            ShownEoat(eoat).Select(viewStateRegistry.Categories.ProductOf).Where(x => x != null).Distinct().ToList();
+
         /// <summary>
-        /// The main robot's EOAT to hide, as EOAT inside the robot container are displayed along with it: the others when only the given one is shown,
+        /// The main robot's EOAT to hide, as EOAT inside the robot container are displayed along with it: the others and their products when only the given one is shown,
         /// and the parts of the shown ones that were unticked in the category editor
         /// </summary>
         protected List<ITxObject> OtherEoat(ITxObject eoat)
         {
             var categories = viewStateRegistry.Categories;
             var others = eoat == null ? new List<ITxObject>() : categories.Entries(CategoryRegistry.ObjCategories.MainEOAT).Where(x => !Equals(x, eoat)).ToList();
-            return others.Concat(ShownEoat(eoat).SelectMany(x => categories.UntickedParts(CategoryRegistry.ObjCategories.MainEOAT, x))).ToList();
+            var shownProducts = ShownEoatProducts(eoat);
+            var otherProducts = others.Select(categories.ProductOf).Where(x => x != null && !shownProducts.Contains(x));
+            return others.Concat(otherProducts).Concat(ShownEoat(eoat).SelectMany(x => categories.UntickedParts(CategoryRegistry.ObjCategories.MainEOAT, x))).ToList();
         }
 
         /// <summary> Gap left between the displayed objects and the edges of the view, as a fraction of its height (top and bottom) or width (sides) </summary>

@@ -30,9 +30,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             var otherEoat = OtherEoat(Eoat);
 
-            var mainEoatAttachmentDescendants = SimObjectRetrieval.GetAllAttachmentDescendants(Eoat as ITxLocatableObject);
-            var panelDescendants = viewStateRegistry.Categories[ObjCategories.MainProduct].Where(x => mainEoatAttachmentDescendants.Contains(x));
-            DisplayAll(panelDescendants);
+            //Only the product assigned to the shown EOAT, or each EOAT's when they're all shown
+            DisplayAll(ShownEoatProducts(Eoat));
 
             //Zoomed to fit below, so only the displayed EOAT and their toolchangers are framed
             //Before framing, so the EOAT fit in the screenshot when opened

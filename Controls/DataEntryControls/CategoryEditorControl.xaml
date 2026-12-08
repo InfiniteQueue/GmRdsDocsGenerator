@@ -30,8 +30,13 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style TargetType="Button">
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="Padding" Value="8,2"/>
+        </Style>
         <!--An object and, while it's expanded, its parts below it, each shown the same way. A line runs down from the object's arrow alongside its parts.
-            The tick boxes and arrows are bound one way and handled on click. Plain items controls, so the parts can't be selected and don't scroll on their own-->
+            The tick boxes and arrows are bound one way and handled on click. Plain items controls, so the parts can't be selected and don't scroll on their own.
+            A main EOAT entry also has its product below it-->
         <DataTemplate x:Key="ObjectTree">
             <StackPanel>
                 <StackPanel x:Name="header" Orientation="Horizontal">
@@ -50,6 +55,16 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
+                <DockPanel Margin="20,2,0,4" Visibility="{Binding HasProductSlot, Converter={StaticResource BoolToVisibility}}">
+                    <Button DockPanel.Dock="Right" Content="Clear" Click="ClearProduct_Click" Padding="4,0" Margin="2,2,0,0"
+                            ToolTip="Leaves this EOAT without a product, so its slides show none"/>
+                    <Button DockPanel.Dock="Right" Content="Set selected" Click="SetProduct_Click" Padding="4,0" Margin="2,2,0,0"
+                            ToolTip="Makes the object selected in Process Simulate this EOAT's product, which its slides show"/>
+                    <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="4,2,0,2">
+                        <Run Text="Product:"/>
+                        <Run x:Name="productName"  Text="{Binding ProductName, Mode=OneWay}" Foreground="{DynamicResource {x:Static SystemColors.ControlTextBrushKey}}"/>
+                    </TextBlock>
+                </DockPanel>
                 <!--Clicks on the parts are handled here, so they don't select the listed object they're inside-->
                 <Border BorderBrush="Silver" BorderThickness="1,0,0,0" Margin="7,0,0,2" Padding="8,0,0,0" Background="Transparent"
                         Visibility="{Binding IsExpanded, Converter={StaticResource BoolToVisibility}}" MouseLeftButtonDown="Parts_MouseLeftButtonDown">
@@ -61,77 +76,110 @@
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions>
                         <Condition Binding="{Binding IsRoot}" Value="True"/>
-                        <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"/>
+                        <Condition Binding="{Binding IsSelected}" Value="True"/>
                     </MultiDataTrigger.Conditions>
                     <Setter TargetName="nameBox" Property="Background" Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/>
                     <Setter TargetName="name" Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}"/>
                     <Setter TargetName="typeName" Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}"/>
                     <Setter TargetName="note" Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}"/>
                 </MultiDataTrigger>
+                <DataTrigger Binding="{Binding HasProduct}" Value="False">
+                    <Setter TargetName="productName" Property="FontStyle" Value="Italic"/>
+                    <Setter TargetName="productName" Property="Foreground" Value="Gray"/>
+                </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
-        <Style TargetType="Button">
-            <Setter Property="Margin" Value="2"/>
-            <Setter Property="Padding" Value="8,2"/>
-        </Style>
-        <!--The collection groups are the first level, the categories the second. Each collection and category collapses to its header, and whether it's collapsed is kept while the list is rebuilt-->
-        <Style x:Key="CollectionGroupStyle" TargetType="GroupItem">
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="GroupItem">
-                        <Expander IsExpanded="True" Margin="0,6,0,2" Loaded="GroupExpander_Loaded" Expanded="GroupExpander_Toggled" Collapsed="GroupExpander_Toggled">
-                            <Expander.Header>
-                                <TextBlock VerticalAlignment="Center" FontSize="13">
-                                    <Run Text="{Binding Name.Title, Mode=OneWay}" FontWeight="Bold"/>
-                                    <Run Text="{Binding Name.Count, Mode=OneWay, StringFormat='({0})'}" Foreground="Gray"/>
-                                </TextBlock>
-                            </Expander.Header>
-                            <ItemsPresenter Margin="12,0,0,0"/>
-                        </Expander>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <!--Categories outside the collections are listed without a collection header-->
-                <DataTrigger Binding="{Binding Name}" Value="{x:Null}">
-                    <Setter Property="Template">
-                        <Setter.Value>
-                            <ControlTemplate TargetType="GroupItem">
-                                <ItemsPresenter Margin="0,6,0,0"/>
-                            </ControlTemplate>
-                        </Setter.Value>
-                    </Setter>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="CategoryGroupStyle" TargetType="GroupItem">
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="GroupItem">
-                        <Expander IsExpanded="True" Margin="0,4,0,0" HorizontalContentAlignment="Stretch"
-                                  Loaded="GroupExpander_Loaded" Expanded="GroupExpander_Toggled" Collapsed="GroupExpander_Toggled">
-                            <Expander.Header>
-                                <!--Stretches the header's presenter, which the Expander leaves left-aligned, so the button sits at the right edge-->
-                                <DockPanel HorizontalAlignment="{Binding HorizontalAlignment, RelativeSource={RelativeSource AncestorType=ContentPresenter}, Mode=OneWayToSource}">
-                                    <Button DockPanel.Dock="Right" Content="Assign selected" Tag="{Binding Name.Entry}" Click="AssignSelected_Click" Padding="6,0"
-                                            ToolTip="Assigns the objects selected in Process Simulate to this category"/>
-                                    <Border Width="12" Height="12" Margin="4,0,6,0" VerticalAlignment="Center" BorderBrush="Gray" BorderThickness="1"
-                                            Background="{Binding Name.Entry.Swatch}" ToolTip="{Binding Name.Entry.ColourDescription}"/>
-                                    <TextBlock VerticalAlignment="Center">
-                                        <Run Text="{Binding Name.Entry.Title, Mode=OneWay}" FontWeight="SemiBold"/>
-                                        <Run Text="{Binding Name.Count, Mode=OneWay, StringFormat='({0})'}" Foreground="Gray"/>
-                                    </TextBlock>
-                                </DockPanel>
-                            </Expander.Header>
-                            <ItemsPresenter/>
-                        </Expander>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+        <!--A category's tile: its title, its buttons, then its objects. Wide enough to start with that assigning objects rarely widens it, and its list scrolls once it's tall.
+            The tiles of a row stretch to the tallest one's height, so they only need a minimum height for their title, buttons and a line of objects-->
+        <DataTemplate x:Key="CategoryTile">
+            <Border Margin="3" Padding="4,3,4,4" MinWidth="300" MinHeight="80" MaxWidth="460" BorderBrush="#FFC8C8C8" BorderThickness="1.5" CornerRadius="3"
+                    Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}">
+                <DockPanel>
+                    <!--The category's colour as a bar filling the rest of the title row, up to the tile's padding-->
+                    <DockPanel DockPanel.Dock="Top" LastChildFill="True">
+                        <TextBlock DockPanel.Dock="Left" Margin="2,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Entry.Title}">
+                            <Run Text="{Binding Entry.Title, Mode=OneWay}" FontWeight="SemiBold"/>
+                            <Run Text="{Binding Count, Mode=OneWay, StringFormat='({0})'}" Foreground="Gray"/>
+                        </TextBlock>
+                        <Border Height="8" MinWidth="24" Margin="8,0,0,0" VerticalAlignment="Center" BorderBrush="Gray" BorderThickness="1" CornerRadius="2"
+                                Background="{Binding Entry.Swatch}" ToolTip="{Binding Entry.ColourDescription}"/>
+                    </DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,2,0,2">
+                        <Button Content="Assign selected" Tag="{Binding Entry}" Click="AssignSelected_Click" Padding="6,0" Margin="0,0,4,0"
+                                ToolTip="Assigns the objects selected in Process Simulate to this category"/>
+                        <Button Content="Highlight" Tag="{Binding}" Click="Highlight_Click" Padding="6,0" Margin="0"
+                                ToolTip="Selects all of this category's objects, here and in Process Simulate"/>
+                    </StackPanel>
+                    <Grid>
+                        <!--Calm steel blue, so an empty category stands out at a glance without reading as a warning, as many are empty by design-->
+                        <TextBlock Text="Nothing assigned" Foreground="#FF2A6F97" FontWeight="SemiBold" FontStyle="Italic" Margin="4,2"
+                                   Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}"/>
+                        <ListBox ItemsSource="{Binding Items}" SelectionMode="Extended" MaxHeight="320" BorderThickness="0" Background="Transparent"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="False"
+                                 SelectionChanged="Tile_SelectionChanged" PreviewKeyDown="Tile_PreviewKeyDown" PreviewMouseWheel="Tile_PreviewMouseWheel"
+                                 ItemTemplate="{StaticResource ObjectTree}">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+                                    <!--No highlight of its own, see the ObjectTree template-->
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <ContentPresenter Margin="0,1"/>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                        </ListBox>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+        <!--The tiles of a collection's categories, flowing onto as many rows as they need-->
+        <ItemsPanelTemplate x:Key="TileFlow">
+            <WrapPanel Orientation="Horizontal"/>
+        </ItemsPanelTemplate>
+        <!--A collection, e.g. the main robot's categories, collapsible under its header. Categories outside the collections are tiled without a header-->
+        <DataTemplate x:Key="Collection">
+            <ContentControl Content="{Binding}" Focusable="False" >
+                <ContentControl.Style>
+                    <Style TargetType="ContentControl">
+                        <Setter Property="ContentTemplate">
+                            <Setter.Value>
+                                <DataTemplate>
+                                    <Expander IsExpanded="{Binding IsExpanded}" Margin="0,6,0,2" >
+                                        <Expander.Header>
+                                            <TextBlock VerticalAlignment="Center" FontSize="13">
+                                                <Run Text="{Binding Title, Mode=OneWay}" FontWeight="Bold"/>
+                                                <Run Text="{Binding Count, Mode=OneWay, StringFormat='({0})'}" Foreground="Gray"/>
+                                            </TextBlock>
+                                        </Expander.Header>
+                                        <ItemsControl ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource CategoryTile}" ItemsPanel="{StaticResource TileFlow}"
+                                                      Margin="12,2,0,0" Focusable="False"/>
+                                    </Expander>
+                                </DataTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Title}" Value="{x:Null}">
+                                <Setter Property="ContentTemplate">
+                                    <Setter.Value>
+                                        <DataTemplate>
+                                            <ItemsControl ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource CategoryTile}" ItemsPanel="{StaticResource TileFlow}"
+                                                          Margin="0,6,0,0" Focusable="False"/>
+                                        </DataTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ContentControl.Style>
+            </ContentControl>
+        </DataTemplate>
     </UserControl.Resources>
-    <DockPanel>
-        <DockPanel DockPanel.Dock="Top">
+    <DockPanel  Background="#FFF2F2F2">
+        <DockPanel DockPanel.Dock="Top" Margin="7">
             <WrapPanel DockPanel.Dock="Left">
                 <Button Content="Reload document view" Click="LoadDocumentView_Click"
                         ToolTip="Shows the display as it was before the document was started, with the categorised objects in their category colours"/>
@@ -141,37 +189,9 @@
             <TextBlock x:Name="txtStatus" VerticalAlignment="Center" Margin="6,0" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
         <TextBlock DockPanel.Dock="Top" Margin="4,2" TextWrapping="Wrap" Foreground="Gray"
-                   Text="Select objects in Process Simulate, or in this list, then assign them to a category. Expand an object to untick the parts to leave out of its category. Objects get back the colour they had before they were categorised when they're unassigned."/>
-        <!--Grouped by collection, then category. Every category has a hidden placeholder item, so empty ones are listed and objects can be assigned to any of them-->
-        <ListBox x:Name="lstObjects" SelectionMode="Extended" SelectionChanged="lstObjects_SelectionChanged" PreviewKeyDown="lstObjects_PreviewKeyDown" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-            <ListBox.ItemContainerStyle>
-                <Style TargetType="ListBoxItem">
-                    <!--No highlight of its own, see the ObjectTree template-->
-                    <Setter Property="Template">
-                        <Setter.Value>
-                            <ControlTemplate TargetType="ListBoxItem">
-                                <ContentPresenter Margin="0,1"/>
-                            </ControlTemplate>
-                        </Setter.Value>
-                    </Setter>
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsPlaceholder}" Value="True">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Setter Property="Focusable" Value="False"/>
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </ListBox.ItemContainerStyle>
-            <ListBox.ItemTemplate>
-                <!--Only the listed objects are list items, so only they can be selected. Their parts are nested inside them-->
-                <DataTemplate>
-                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ObjectTree}" Margin="4,0,4,0"/>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-            <ListBox.GroupStyle>
-                <GroupStyle ContainerStyle="{StaticResource CollectionGroupStyle}"/>
-                <GroupStyle ContainerStyle="{StaticResource CategoryGroupStyle}"/>
-            </ListBox.GroupStyle>
-        </ListBox>
+                   Text="Select objects in Process Simulate, or in these lists, then assign them to a category. Expand an object to untick the parts to leave out of its category. Each main EOAT has the product its slides show. Objects get back the colour they had before they were categorised when they're unassigned."/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="icCollections" ItemTemplate="{StaticResource Collection}" Focusable="False" Margin="2,0,2,4"/>
+        </ScrollViewer>
     </DockPanel>
 </UserControl>

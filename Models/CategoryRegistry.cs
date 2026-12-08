@@ -49,6 +49,78 @@ namespace GmRdsDocsGenerator.Models
         /// <summary> See Entries </summary>
         readonly Dictionary<ObjCategories, List<ITxObject>> splitObjects = new Dictionary<ObjCategories, List<ITxObject>>();
 
+        #region EOAT products
+
+        /// <summary> The product assigned to each main EOAT entry. The Main Product category holds exactly these, so they're coloured and shown in the cell views </summary>
+        readonly Dictionary<ITxObject, ITxObject> eoatProducts = new Dictionary<ITxObject, ITxObject>();
+        /// <summary> Main EOAT entries the user left without a product, so one isn't matched to them again </summary>
+        readonly HashSet<ITxObject> eoatsWithoutProduct = new HashSet<ITxObject>();
+
+        /// <summary> The product assigned to the main EOAT entry, or null if it has none </summary>
+        public ITxObject ProductOf(ITxObject eoat) => eoat != null && eoatProducts.TryGetValue(eoat, out var product) ? product : null;
+
+        /// <summary> Assigns the product to the main EOAT entry in place of any it had, or leaves the entry without one when it's null, which isn't then filled automatically </summary>
+        public void SetEoatProduct(ITxObject eoat, ITxObject product)
+        {
+            var previous = ProductOf(eoat);
+            if (product == null)
+            {
+                eoatProducts.Remove(eoat);
+                eoatsWithoutProduct.Add(eoat);
+            }
+            else
+            {
+                eoatProducts[eoat] = product;
+                eoatsWithoutProduct.Remove(eoat);
+                if (product is ITxDisplayableObject displayable && !this[ObjCategories.MainProduct].Contains(product)) AssignItem(displayable, ObjCategories.MainProduct);
+            }
+            if (previous != null && !Equals(previous, product)) ReleaseProduct(previous);
+        }
+
+        /// <summary> Takes the product out of Main Product once no EOAT entry has it </summary>
+        void ReleaseProduct(ITxObject product)
+        {
+            if (!eoatProducts.ContainsValue(product) && product is ITxDisplayableObject displayable && this[ObjCategories.MainProduct].Contains(product)) UnassignItem(displayable);
+        }
+
+        /// <summary>
+        /// Brings the EOAT products up to date after the categories change: entries no longer in Main EOAT lose their product, products taken out of Main Product
+        /// another way (e.g. Unassign selected) stop being their EOAT's, and entries without a product are given the one match finds, unless the user cleared it
+        /// </summary>
+        /// <param name="match"> The product for an EOAT entry that isn't one of the given products already assigned, or null if none is found </param>
+        public void SyncEoatProducts(Func<ITxObject, ICollection<ITxObject>, ITxObject> match)
+        {
+            var entries = Entries(ObjCategories.MainEOAT);
+            var inCategory = this[ObjCategories.MainProduct].ToList();
+            foreach (var pair in eoatProducts.ToList())
+            {
+                if (!entries.Contains(pair.Key))
+                {
+                    eoatProducts.Remove(pair.Key);
+                    ReleaseProduct(pair.Value);
+                }
+                else if (!inCategory.Contains(pair.Value))
+                {
+                    eoatProducts.Remove(pair.Key);
+                    eoatsWithoutProduct.Add(pair.Key);
+                }
+            }
+            eoatsWithoutProduct.RemoveWhere(eoat => !entries.Contains(eoat));
+
+            var claimed = eoatProducts.Values.ToList();
+            foreach (var eoat in entries.Where(x => !eoatProducts.ContainsKey(x) && !eoatsWithoutProduct.Contains(x)))
+            {
+                if (!(match(eoat, claimed) is ITxObject product)) continue;
+                SetEoatProduct(eoat, product);
+                claimed.Add(product);
+            }
+
+            //Anything else in Main Product, as it only holds the EOAT's products
+            foreach (var stale in this[ObjCategories.MainProduct].Where(x => !eoatProducts.ContainsValue(x)).OfType<ITxDisplayableObject>().ToList()) UnassignItem(stale);
+        }
+
+        #endregion
+
         /// <summary> The objects in the category that make up the entry: the entry itself, or its ticked parts when some of its parts were unticked </summary>
         public List<ITxObject> Members(ObjCategories category, ITxObject entry) => this[category].Where(item => Ancestry(item).Contains(entry)).ToList();
 

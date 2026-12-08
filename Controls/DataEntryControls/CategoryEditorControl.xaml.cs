@@ -4,7 +4,6 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -16,15 +15,19 @@ using ObjCategories = GmRdsDocsGenerator.Models.CategoryRegistry.ObjCategories;
 namespace GmRdsDocsGenerator.Controls.DataEntryControls
 {
     /// <summary>
-    /// Lists the objects in each category of the job's document view. Objects selected in Process Simulate can be assigned to a category,
-    /// and objects selected in the list become the selection in Process Simulate
+    /// Shows each category of the job's document view as a tile listing its objects, the tiles of each collection (e.g. the main robot's) flowing together.
+    /// Objects selected in Process Simulate can be assigned to a category, and objects selected in the tiles become the selection in Process Simulate
     /// </summary>
     public partial class CategoryEditorControl : UserControl
     {
         public CategoryEditorControl()
         {
             InitializeComponent();
-            DataContextChanged += (s, e) => RefreshList();
+            DataContextChanged += (s, e) =>
+            {
+                BuildTiles();
+                RefreshList();
+            };
         }
 
         internal RobotDocumentJob Job
@@ -33,49 +36,54 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
             set => this.DataContext = value;
         }
 
-        /// <summary> Set while the list is rebuilt, so clearing its selection doesn't change Process Simulate's </summary>
+        /// <summary> Set while the tiles' lists are refilled, or selections changed together, so Process Simulate's selection is only changed once </summary>
         bool refreshing;
 
-        /// <summary> The objects listed in the categories, each after its category's placeholder. Their parts are nested inside them, not listed </summary>
-        List<CategoryObjectItem> items;
+        /// <summary>
+        /// The collections and their tiles, built once for the job so the tiles keep their places, then refilled whenever the categories change.
+        /// Main Product has no tile, as each main EOAT entry has its product
+        /// </summary>
+        List<CategoryCollection> collections;
 
-        /// <summary> Objects the user has expanded, in each category, so they're expanded again when the list is rebuilt. Objects start collapsed </summary>
+        IEnumerable<CategoryTile> Tiles => collections?.SelectMany(x => x.Tiles) ?? Enumerable.Empty<CategoryTile>();
+
+        /// <summary> The objects listed in the tiles. Their parts are nested inside them, not listed </summary>
+        IEnumerable<CategoryObjectItem> RootItems => Tiles.SelectMany(x => x.Items);
+
+        /// <summary> Objects the user has expanded, in each category, so they're expanded again when the lists are refilled. Objects start collapsed </summary>
         readonly HashSet<(ObjCategories, ITxObject)> expandedObjects = new HashSet<(ObjCategories, ITxObject)>();
 
+        void BuildTiles()
+        {
+            collections = CategoryEntry.All.GroupBy(x => x.Collection)
+                .Select(group => new CategoryCollection(group.Key, group.Select(entry => new CategoryTile(entry)).ToList())).ToList();
+            icCollections.ItemsSource = collections;
+        }
+
+        /// <summary> Refills each tile with its category's objects as they are now, keeping which were selected </summary>
         void RefreshList()
         {
+            var registry = Job?.ViewStates?.Categories;
             refreshing = true;
             try
             {
-                var registry = Job?.ViewStates?.Categories;
-                if (registry == null)
+                var selected = new HashSet<(ObjCategories, ITxObject)>(RootItems.Where(x => x.IsSelected).Select(x => (x.Tile.Entry.Category, x.Object)));
+                foreach (var tile in Tiles)
                 {
-                    items = null;
-                    lstObjects.ItemsSource = null;
-                    return;
-                }
-
-                var listed = CategoryEntry.All.ToDictionary(x => x, x => registry.Entries(x.Category));
-                var collections = CategoryEntry.All.Select(x => x.Collection).Where(x => x != null).Distinct()
-                    .ToDictionary(x => x, x => new CollectionGroup(x, CategoryEntry.All.Where(y => y.Collection == x).Sum(y => listed[y].Count)));
-                items = new List<CategoryObjectItem>();
-                foreach (var category in CategoryEntry.All)
-                {
-                    var group = new CategoryGroup(category, listed[category].Count);
-                    var collection = category.Collection == null ? null : collections[category.Collection];
-                    //Named groups would be shown in every collection, so a hidden placeholder keeps each empty category in its own
-                    items.Add(new CategoryObjectItem(collection, group, null, null));
-                    foreach (var obj in listed[category])
+                    tile.Items.Clear();
+                    if (registry == null) continue;
+                    var category = tile.Entry.Category;
+                    foreach (var obj in registry.Entries(category))
                     {
-                        var root = new CategoryObjectItem(collection, group, null, obj);
-                        items.Add(root);
-                        if (expandedObjects.Contains((category.Category, obj))) Expand(root);
+                        var root = new CategoryObjectItem(tile, null, obj);
+                        if (tile.IsEoat) root.SetProduct(registry.ProductOf(obj));
+                        if (expandedObjects.Contains((category, obj))) Expand(root);
+                        root.IsSelected = selected.Contains((category, obj));
+                        tile.Items.Add(root);
                     }
+                    tile.UpdateCount();
                 }
-                var view = new ListCollectionView(items);
-                view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(CategoryObjectItem.Collection)));
-                view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(CategoryObjectItem.Group)));
-                lstObjects.ItemsSource = view;
+                foreach (var collection in collections ?? Enumerable.Empty<CategoryCollection>()) collection.UpdateCount();
                 UpdateCheckStates();
             }
             finally
@@ -107,12 +115,12 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
         void Expand(CategoryObjectItem item)
         {
             item.IsExpanded = true;
-            var category = item.Group.Entry.Category;
+            var category = item.Tile.Entry.Category;
             expandedObjects.Add((category, item.Object));
             item.Children.Clear();
             foreach (var part in Parts(item.Object))
             {
-                var child = new CategoryObjectItem(item.Collection, item.Group, item, (ITxObject)part);
+                var child = new CategoryObjectItem(item.Tile, item, (ITxObject)part);
                 if (expandedObjects.Contains((category, child.Object))) Expand(child);
                 item.Children.Add(child);
             }
@@ -122,13 +130,13 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
         void Collapse(CategoryObjectItem item)
         {
             item.IsExpanded = false;
-            expandedObjects.Remove((item.Group.Entry.Category, item.Object));
+            expandedObjects.Remove((item.Tile.Entry.Category, item.Object));
             item.Children.Clear();
         }
 
         private void ExpandToggle_Click(object sender, RoutedEventArgs e)
         {
-            if (!((sender as FrameworkElement)?.DataContext is CategoryObjectItem item) || items == null) return;
+            if (!((sender as FrameworkElement)?.DataContext is CategoryObjectItem item)) return;
             if (item.IsExpanded) Collapse(item);
             else Expand(item);
             UpdateCheckStates();
@@ -143,7 +151,7 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
         IEnumerable<CategoryObjectItem> AllItems()
         {
             IEnumerable<CategoryObjectItem> WithParts(CategoryObjectItem item) => new[] { item }.Concat(item.Children.SelectMany(WithParts));
-            return items?.Where(x => !x.IsPlaceholder).SelectMany(WithParts) ?? Enumerable.Empty<CategoryObjectItem>();
+            return RootItems.SelectMany(WithParts);
         }
 
         /// <summary>
@@ -153,11 +161,11 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
         void UpdateCheckStates()
         {
             var registry = Job?.ViewStates?.Categories;
-            if (registry == null || items == null) return;
+            if (registry == null) return;
             var assigned = CategoryEntry.All.ToDictionary(x => x.Category, x => registry[x.Category].Cast<ITxObject>().ToList());
             foreach (var item in AllItems())
             {
-                var inCategory = assigned[item.Group.Entry.Category];
+                var inCategory = assigned[item.Tile.Entry.Category];
                 var covered = Ancestry(item.Object).Any(inCategory.Contains);
                 item.SetCheckState(covered ? true : inCategory.Any(x => Ancestry(x).Skip(1).Contains(item.Object)) ? (bool?)null : false);
             }
@@ -170,13 +178,13 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
         private void Include_Click(object sender, RoutedEventArgs e)
         {
             var registry = Job?.ViewStates?.Categories;
-            if (!((sender as FrameworkElement)?.DataContext is CategoryObjectItem item) || item.IsRoot || item.IsPlaceholder || registry == null)
+            if (!((sender as FrameworkElement)?.DataContext is CategoryObjectItem item) || item.IsRoot || registry == null)
             {
                 UpdateCheckStates();
                 return;
             }
 
-            var category = item.Group.Entry;
+            var category = item.Tile.Entry;
             var assigned = registry[category.Category].Cast<ITxObject>().ToList();
             var path = new List<CategoryObjectItem>();
             for (var current = item; current != null; current = current.Parent) path.Insert(0, current);
@@ -221,41 +229,82 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
             UpdateCheckStates();
         }
 
-        /// <summary> Collections and categories the user has collapsed, so they stay collapsed when the list is rebuilt </summary>
-        readonly HashSet<string> collapsedGroups = new HashSet<string>();
+        #region Selection
 
-        /// <summary> Identifies the expander's collection or category across rebuilds of the list, or null if it's neither </summary>
-        static string ExpanderKey(object sender)
+        /// <summary> A plain click selects in one tile only, like a single list. Ctrl or Shift adds to what's selected in the other tiles </summary>
+        private void Tile_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            switch (((sender as FrameworkElement)?.DataContext as CollectionViewGroup)?.Name)
+            if (refreshing) return;
+            if (e.AddedItems.Count > 0 && (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == 0
+                && e.AddedItems.OfType<CategoryObjectItem>().FirstOrDefault()?.Tile is CategoryTile tile)
             {
-                case CollectionGroup collection: return $"Collection {collection.Title}";
-                case CategoryGroup group: return $"Category {group.Entry.Category}";
-                default: return null;
+                SelectOnly(x => x.Tile == tile && x.IsSelected);
+            }
+            PushSelection();
+        }
+
+        /// <summary> Selects the listed objects matching the condition, and deselects the rest, without changing Process Simulate's selection </summary>
+        void SelectOnly(Func<CategoryObjectItem, bool> condition)
+        {
+            var wasRefreshing = refreshing;
+            refreshing = true;
+            try
+            {
+                foreach (var item in RootItems.ToList()) item.IsSelected = condition(item);
+            }
+            finally
+            {
+                refreshing = wasRefreshing;
             }
         }
 
-        private void GroupExpander_Loaded(object sender, RoutedEventArgs e)
+        /// <summary> Makes the objects selected in the tiles Process Simulate's selection, while any are selected, so deselecting everything leaves Process Simulate's alone </summary>
+        void PushSelection()
         {
-            if (sender is Expander expander && ExpanderKey(sender) is string key) expander.IsExpanded = !collapsedGroups.Contains(key);
-        }
-
-        private void GroupExpander_Toggled(object sender, RoutedEventArgs e)
-        {
-            //Expanded and Collapsed bubble, so a category's toggle would otherwise also be handled by its collection's expander
-            if (e.OriginalSource != sender || !(sender is Expander expander) || !(ExpanderKey(sender) is string key)) return;
-            if (expander.IsExpanded) collapsedGroups.Remove(key);
-            else collapsedGroups.Add(key);
-        }
-
-        private void lstObjects_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (refreshing) return;
             var selected = new TxObjectList();
-            foreach (var item in lstObjects.SelectedItems.OfType<CategoryObjectItem>().Where(x => !x.IsPlaceholder)) selected.Add(item.Object);
-            //Only while something is selected here, so deselecting everything in the list leaves Process Simulate's selection alone
+            foreach (var item in RootItems.Where(x => x.IsSelected)) selected.Add(item.Object);
             if (selected.Count > 0) TxApplication.ActiveSelection.SetItems(selected);
         }
+
+        /// <summary> Selects all of the tile's objects, here and in Process Simulate </summary>
+        private void Highlight_Click(object sender, RoutedEventArgs e)
+        {
+            if (!((sender as FrameworkElement)?.Tag is CategoryTile tile)) return;
+            SelectOnly(x => x.Tile == tile);
+            if (tile.Items.Count == 0)
+            {
+                txtStatus.Text = $"{tile.Entry.Title} has nothing assigned";
+                return;
+            }
+            PushSelection();
+            txtStatus.Text = $"Selected {tile.Items.Count} object{(tile.Items.Count == 1 ? "" : "s")} in {tile.Entry.Title}";
+        }
+
+        /// <summary>
+        /// A tile's list scrolls once it's tall, but otherwise passes the mouse wheel on, as its scroll viewer would take it even with nothing to scroll,
+        /// stopping the page scrolling while the mouse is over a tile
+        /// </summary>
+        private void Tile_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (!(sender is DependencyObject list) || !(FindChild<ScrollViewer>(list) is ScrollViewer viewer)) return;
+            var canScroll = e.Delta > 0 ? viewer.VerticalOffset > 0 : viewer.VerticalOffset < viewer.ScrollableHeight;
+            if (canScroll) return;
+            e.Handled = true;
+            (VisualTreeHelper.GetParent(list) as UIElement)?.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = sender });
+        }
+
+        static T FindChild<T>(DependencyObject parent) where T : DependencyObject
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T found) return found;
+                if (FindChild<T>(child) is T nested) return nested;
+            }
+            return null;
+        }
+
+        #endregion
 
         private void AssignSelected_Click(object sender, RoutedEventArgs e)
         {
@@ -268,17 +317,17 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
         }
 
         /// <summary>
-        /// Delete removes the objects selected in the list from their categories, once the user confirms. A listed object's assigned parts are removed with it,
+        /// Delete removes the objects selected in the tiles from their categories, once the user confirms. A listed object's assigned parts are removed with it,
         /// as it may only be listed for them
         /// </summary>
-        private void lstObjects_PreviewKeyDown(object sender, KeyEventArgs e)
+        private void Tile_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key != Key.Delete) return;
             //Handled either way, so the key goes no further than the list
             e.Handled = true;
             var registry = Job?.ViewStates?.Categories;
             if (registry == null) return;
-            var selected = lstObjects.SelectedItems.OfType<CategoryObjectItem>().Where(x => !x.IsPlaceholder).ToList();
+            var selected = RootItems.Where(x => x.IsSelected).ToList();
             if (selected.Count == 0) return;
 
             const int listed = 10;
@@ -289,7 +338,7 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
                 "Unassign categories", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
             if (answer != MessageBoxResult.Yes) return;
 
-            var objects = selected.SelectMany(x => new[] { x.Object }.Concat(registry[x.Group.Entry.Category].Cast<ITxObject>().Where(part => Ancestry(part).Skip(1).Contains(x.Object))))
+            var objects = selected.SelectMany(x => new[] { x.Object }.Concat(registry[x.Tile.Entry.Category].Cast<ITxObject>().Where(part => Ancestry(part).Skip(1).Contains(x.Object))))
                 .OfType<ITxDisplayableObject>().Distinct().ToList();
             AssignObjects(objects, null);
         }
@@ -301,7 +350,7 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
             var objects = TxApplication.ActiveSelection.GetFilteredItems(new TxTypeFilter(typeof(ITxDisplayableObject))).OfType<ITxDisplayableObject>().ToList();
             if (objects.Count == 0)
             {
-                txtStatus.Text = "Select objects in Process Simulate or in the list first";
+                txtStatus.Text = "Select objects in Process Simulate or in the tiles first";
                 return;
             }
             AssignObjects(objects, category);
@@ -327,6 +376,52 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
             }
             RefreshList();
         }
+
+        #region EOAT products
+
+        /// <summary> Makes the object selected in Process Simulate the EOAT's product </summary>
+        private void SetProduct_Click(object sender, RoutedEventArgs e)
+        {
+            if (!((sender as FrameworkElement)?.DataContext is CategoryObjectItem item) || Job?.ViewStates?.Categories == null) return;
+            var product = TxApplication.ActiveSelection.GetFilteredItems(new TxTypeFilter(typeof(ITxDisplayableObject))).OfType<ITxObject>().FirstOrDefault();
+            if (product == null)
+            {
+                txtStatus.Text = $"Select the product for {item.Name} in Process Simulate first";
+                return;
+            }
+            if (Equals(product, item.Object) || Ancestry(product).Contains(item.Object))
+            {
+                txtStatus.Text = $"{product.Name} is part of {item.Name}, select its product instead";
+                return;
+            }
+            SetProduct(item, product);
+        }
+
+        private void ClearProduct_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is CategoryObjectItem item && Job?.ViewStates?.Categories != null) SetProduct(item, null);
+        }
+
+        void SetProduct(CategoryObjectItem item, ITxObject product)
+        {
+            Mouse.OverrideCursor = Cursors.Wait;
+            try
+            {
+                Job.SetEoatProduct(item.Object, product);
+                txtStatus.Text = product == null ? $"{item.Name} has no product now" : $"{item.Name}'s product is now {product.Name}";
+            }
+            catch (Exception ex)
+            {
+                txtStatus.Text = $"Couldn't set the product: {ex.Message}";
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+            }
+            RefreshList();
+        }
+
+        #endregion
 
         private void LoadDocumentView_Click(object sender, RoutedEventArgs e)
         {
@@ -377,7 +472,10 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
         public Brush Swatch { get; }
         public string ColourDescription { get; }
 
-        /// <summary> Every category, as listed: the main robot's, then the other robots', then the rest. Each collection's categories must be together </summary>
+        /// <summary>
+        /// Every category with a tile, in the order they're tiled: the main robot's, then the other robots', then the rest. Each collection's categories must be together.
+        /// Main Product has none, as it holds the main EOAT's products, which are set on each main EOAT entry
+        /// </summary>
         public static IReadOnlyList<CategoryEntry> All { get; } = new[]
         {
             new CategoryEntry(ObjCategories.MainRobotContainers, "Main Robot (Equipment)", MainRobot),
@@ -389,7 +487,6 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
             new CategoryEntry(ObjCategories.MainRobotToolChanger, "Main Tool Changer", MainRobot),
             new CategoryEntry(ObjCategories.MainEOATToolChangers, "Main EOAT Tool Changers", MainRobot),
             new CategoryEntry(ObjCategories.MainCapChanger, "Main Cap Changer", MainRobot),
-            new CategoryEntry(ObjCategories.MainProduct, "Main Product", MainRobot),
             new CategoryEntry(ObjCategories.CPCSharedZones, "CPC Shared Zones", MainRobot),
             new CategoryEntry(ObjCategories.CPCSharedZonesCSC, "CPC Shared Zones (CSC)", MainRobot),
             new CategoryEntry(ObjCategories.CPCRestrictedZones, "CPC Restricted Zones", MainRobot),
@@ -406,47 +503,58 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
         };
     }
 
-    /// <summary> A collection of categories as grouped in the list, e.g. the main robot's, with how many objects its categories hold </summary>
-    internal class CollectionGroup
+    /// <summary> A collection of categories tiled together, e.g. the main robot's, with how many objects its categories list. Untitled for the categories outside the collections </summary>
+    internal class CategoryCollection : ObservableObject
     {
-        public CollectionGroup(string title, int count)
+        public CategoryCollection(string title, List<CategoryTile> tiles)
         {
             Title = title;
-            Count = count;
+            Tiles = tiles;
         }
 
         public string Title { get; }
-        public int Count { get; }
+        public List<CategoryTile> Tiles { get; }
+
+        private int _count;
+        public int Count { get => _count; private set => SetProperty(ref _count, value); }
+        public void UpdateCount() => Count = Tiles.Sum(x => x.Count);
+
+        private bool _isExpanded = true;
+        /// <summary> Kept while the tiles are refilled, as the collections are only built once per job </summary>
+        public bool IsExpanded { get => _isExpanded; set => SetProperty(ref _isExpanded, value); }
     }
 
-    /// <summary> A category as grouped in the list, with how many objects it holds, as the group's own count includes its placeholder </summary>
-    internal class CategoryGroup
+    /// <summary> A category's tile, listing the objects in it </summary>
+    internal class CategoryTile : ObservableObject
     {
-        public CategoryGroup(CategoryEntry entry, int count)
+        public CategoryTile(CategoryEntry entry)
         {
             Entry = entry;
-            Count = count;
         }
 
         public CategoryEntry Entry { get; }
-        public int Count { get; }
+        /// <summary> Main EOAT entries each have the product their slides show </summary>
+        public bool IsEoat => Entry.Category == ObjCategories.MainEOAT;
+        public ObservableCollection<CategoryObjectItem> Items { get; } = new ObservableCollection<CategoryObjectItem>();
+
+        private int _count;
+        public int Count { get => _count; private set { if (SetProperty(ref _count, value)) OnPropertyChanged(nameof(IsEmpty)); } }
+        public bool IsEmpty => Count == 0;
+        public void UpdateCount() => Count = Items.Count;
     }
 
     /// <summary>
-    /// An object listed under its category, one of its parts listed under it while it's expanded, or the category's hidden placeholder when the object is null.
+    /// An object listed in its category's tile, or one of its parts listed under it while it's expanded.
     /// A part is ticked while it, or an object it's inside, is assigned to the category
     /// </summary>
     internal class CategoryObjectItem : ObservableObject
     {
-        /// <param name="collection"> Null for categories listed outside the collections </param>
         /// <param name="parent"> The item this one is a part of, or null for a listed object </param>
-        public CategoryObjectItem(CollectionGroup collection, CategoryGroup group, CategoryObjectItem parent, ITxObject obj)
+        public CategoryObjectItem(CategoryTile tile, CategoryObjectItem parent, ITxObject obj)
         {
-            Collection = collection;
-            Group = group;
+            Tile = tile;
             Parent = parent;
             Object = obj;
-            if (obj == null) return;
             HasParts = obj is ITxObjectCollection collectionObject && SafeHasParts(collectionObject);
             try
             {
@@ -471,19 +579,21 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
             }
         }
 
-        public CollectionGroup Collection { get; }
-        public CategoryGroup Group { get; }
+        public CategoryTile Tile { get; }
         public CategoryObjectItem Parent { get; }
         /// <summary> The object's parts, read from the study while it's expanded </summary>
         public ObservableCollection<CategoryObjectItem> Children { get; } = new ObservableCollection<CategoryObjectItem>();
         public ITxObject Object { get; }
-        public bool IsPlaceholder => Object == null;
         /// <summary> A listed object, which has no tick box as it's always in the category, wholly or through its parts </summary>
-        public bool IsRoot => Parent == null && !IsPlaceholder;
+        public bool IsRoot => Parent == null;
         public bool HasCheckBox => Parent != null;
         public bool HasParts { get; }
         public string Name { get; }
         public string TypeName { get; }
+
+        private bool _isSelected;
+        /// <summary> Selected in its tile's list. Only listed objects can be </summary>
+        public bool IsSelected { get => _isSelected; set => SetProperty(ref _isSelected, value); }
 
         private bool _isExpanded;
         public bool IsExpanded { get => _isExpanded; set { _isExpanded = value; OnPropertyChanged(); } }
@@ -500,6 +610,26 @@ namespace GmRdsDocsGenerator.Controls.DataEntryControls
             CheckState = state;
             OnPropertyChanged(nameof(CheckState));
             OnPropertyChanged(nameof(Note));
+        }
+
+        /// <summary> A main EOAT entry, which shows its product below it </summary>
+        public bool HasProductSlot => IsRoot && Tile.IsEoat;
+        public bool HasProduct { get; private set; }
+        public string ProductName { get; private set; } = string.Empty;
+
+        public void SetProduct(ITxObject product)
+        {
+            HasProduct = product != null;
+            try
+            {
+                ProductName = product?.Name ?? "none";
+            }
+            catch (Exception ex)
+            {
+                ProductName = $"(unreadable: {ex.GetType().Name})";
+            }
+            OnPropertyChanged(nameof(HasProduct));
+            OnPropertyChanged(nameof(ProductName));
         }
     }
 }
