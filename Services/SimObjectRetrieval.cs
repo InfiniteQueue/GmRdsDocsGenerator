@@ -161,30 +161,6 @@ namespace GmRdsDocsGenerator.Services
                 current = next;
             }
         }
-        /// <summary>
-        /// All TxGroups under DCS / [robot's collection] / SafeZones, where the robot's collection is a direct child of a collection named "DCS"
-        /// whose first two underscore separated name parts match the robot container's, e.g. "QA185_R01" for "QA185_R01_B01"
-        /// </summary>
-        public static IEnumerable<TxGroup> GetCpcZones(ITxRobot robot)
-        {
-            var container = GetRobotContainer(robot);
-            if (container == null) return Enumerable.Empty<TxGroup>();
-            var containerPrefix = FirstTwoNameParts(container.Name);
-
-            var dcsCollections = TxApplication.ActiveDocument.PhysicalRoot.GetAllDescendants(new TxTypeFilter(typeof(ITxObjectCollection)))
-                .OfType<ITxObjectCollection>()
-                .Where(x => x.Name.ToLower() == "dcs");
-
-            var robotDcsCollections = dcsCollections
-                .SelectMany(dcs => dcs.GetDirectDescendants(new TxTypeFilter(typeof(ITxObjectCollection))).OfType<ITxObjectCollection>())
-                .Where(x => string.Equals(FirstTwoNameParts(x.Name), containerPrefix, StringComparison.OrdinalIgnoreCase));
-
-            var safeZoneCollections = robotDcsCollections
-                .SelectMany(x => x.GetAllDescendants(new TxTypeFilter(typeof(ITxObjectCollection))).OfType<ITxObjectCollection>())
-                .Where(x => x.Name.ToLower() == "safezones");
-
-            return safeZoneCollections.SelectMany(x => x.GetAllDescendants(new TxTypeFilter(typeof(TxGroup))).OfType<TxGroup>());
-        }
 
         /// <summary> The first component attached to the robot's k7 or toolframe, directly or through other attachments, whose file path contains "TOOLCHANGERS" </summary>
         public static void GetToolChangers(ITxObjectCollection sourceRobot, out ITxComponent robotSideToolchanger, out TxObjectList<ITxComponent> eoatSideToolChanger)
@@ -280,7 +256,7 @@ namespace GmRdsDocsGenerator.Services
             return Math.Sqrt(difference.X * difference.X + difference.Y * difference.Y + difference.Z * difference.Z);
         }
 
-        static string FirstTwoNameParts(string name)
+        internal static string FirstTwoNameParts(string name)
         {
             return string.Join("_", name.Split('_', ' ').Take(2)).Trim();
         }

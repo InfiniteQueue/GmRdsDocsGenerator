@@ -104,7 +104,7 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             plan.Slides.Add(new HardStopsSlide(job.ViewStates, robot) { DefaultInclude = false });
 
             //The DCS slides are only required when DCS is used, but they're always planned so the user can include them
-            var zoneLabels = ZoneLabels(categories);
+            var zoneLabels = ZoneLabels(categories, robot);
             plan.DefaultDcsRequired = categories[ObjCategories.MainDcs].Any() || zoneLabels.Any();
             plan.DcsRequired = plan.DefaultDcsRequired;
             //Zones above others are left out of the plan views, which only label the zones they show, and get a slide of their own after the first
@@ -199,8 +199,12 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         }
 
         /// <summary> Shared zones are PLC controlled and restricted zones are robot controlled, whether or not they're CSC zones </summary>
-        static List<ZoneLabel> ZoneLabels(CategoryRegistry categories)
+        static List<ZoneLabel> ZoneLabels(CategoryRegistry categories, ITxRobot robot)
         {
+            var robotNumbers = robot == null ? new HashSet<int>() : CpcZoneDetection.ZoneNumbers(robot);
+            int? ZoneNumber(ITxObject zone) => ZoneNumberOf(zone, robotNumbers);
+            string ZoneTitle(ITxObject zone) => ZoneNumber(zone) is int number ? $"Zone {number}" : zone.Name;
+
             var plcZones = categories[ObjCategories.CPCSharedZones].Concat(categories[ObjCategories.CPCSharedZonesCSC])
                 .Select(zone => new ZoneLabel(zone, ZoneTitle(zone), "PLC controlled"));
             var robotZones = categories[ObjCategories.CPCRestrictedZones].Concat(categories[ObjCategories.CPCRestrictedZonesCSC])
@@ -208,14 +212,16 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             return plcZones.Concat(robotZones).OrderBy(x => ZoneNumber(x.Zone) ?? int.MaxValue).ToList();
         }
 
-        /// <summary> Zone number from names like "zone_08_diag_out", the same way CPCCategoriser reads it </summary>
-        static int? ZoneNumber(ITxObject zone)
+        /// <summary>
+        /// The zone's number: the number in its name that's one of the robot's CPC zones, as CpcZoneDetection matched it, e.g. 8 for "YD080_zone_08".
+        /// Failing that, e.g. for an object the user assigned, the first number in its name
+        /// </summary>
+        static int? ZoneNumberOf(ITxObject zone, HashSet<int> robotNumbers)
         {
-            foreach (var part in zone.Name?.Split('_')) if (int.TryParse(part, out var number)) return number;
-            return null;
+            var numbers = CpcZoneDetection.NameNumbers(zone.Name);
+            foreach (var number in numbers) if (robotNumbers.Contains(number)) return number;
+            return numbers.Count > 0 ? numbers[0] : (int?)null;
         }
-
-        static string ZoneTitle(ITxObject zone) => ZoneNumber(zone) is int number ? $"Zone {number}" : zone.Name;
 
         /// <summary> The part's library file name (e.g. "MAB59569S"), falling back to its name in the study </summary>
         static string PartName(ITxObject part)

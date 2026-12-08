@@ -43,8 +43,8 @@ namespace GmRdsDocsGenerator.Models
         /// <summary> DCS models attached to the robot's own links rather than its tool </summary>
         public TxObjectList InternalDcs { get => _internalDcs; set => SetProperty(ref _internalDcs, value); }
 
-        private TxObjectList<TxGroup> _cpcZones = new TxObjectList<TxGroup>();
-        public TxObjectList<TxGroup> CpcZones
+        private TxObjectList _cpcZones = new TxObjectList();
+        public TxObjectList CpcZones
         {
             get => _cpcZones;
             set => SetProperty(ref _cpcZones, value);
@@ -59,30 +59,30 @@ namespace GmRdsDocsGenerator.Models
 
         public ITxObject RestrictedVolume { get; set; }
 
-        private TxObjectList<TxGroup> _cpcSharedZones = new TxObjectList<TxGroup>();
+        private TxObjectList _cpcSharedZones = new TxObjectList();
 
-        public TxObjectList<TxGroup> CPCSharedZones
+        public TxObjectList CPCSharedZones
         {
             get { return _cpcSharedZones; }
             set { _cpcSharedZones = value; }
         }
-        private TxObjectList<TxGroup> _cpcSharedZonesCSC = new TxObjectList<TxGroup>();
+        private TxObjectList _cpcSharedZonesCSC = new TxObjectList();
 
-        public TxObjectList<TxGroup> CPCSharedZonesCSC
+        public TxObjectList CPCSharedZonesCSC
         {
             get { return _cpcSharedZonesCSC; }
             set { _cpcSharedZonesCSC = value; }
         }
 
-        private TxObjectList<TxGroup> _cpcRestrictedZones = new TxObjectList<TxGroup>();
-        public TxObjectList<TxGroup> CPCRestrictedZones
+        private TxObjectList _cpcRestrictedZones = new TxObjectList();
+        public TxObjectList CPCRestrictedZones
         {
             get { return _cpcRestrictedZones; }
             set { _cpcRestrictedZones = value; }
         }
-        private TxObjectList<TxGroup> _cpcRestrictedZonesCSC = new TxObjectList<TxGroup>();
+        private TxObjectList _cpcRestrictedZonesCSC = new TxObjectList();
 
-        public TxObjectList<TxGroup> CPCRestrictedZonesCSC
+        public TxObjectList CPCRestrictedZonesCSC
         {
             get { return _cpcRestrictedZonesCSC; }
             set { _cpcRestrictedZonesCSC = value; }
@@ -115,21 +115,30 @@ namespace GmRdsDocsGenerator.Models
             foreach (var panel in SimObjectRetrieval.GetPanels((ITxObjectCollection)robot)) panels.Add(panel);
             Product = panels;
 
-            var cpcZones = new TxObjectList<TxGroup>();
-            foreach (var zone in SimObjectRetrieval.GetCpcZones(robot)) cpcZones.Add(zone);
+            //Matched to the zones programmed into the robot, see CpcZoneDetection
+            var detected = CpcZoneDetection.Find(robot);
+            var cpcZones = new TxObjectList();
+            foreach (var (zone, _) in detected) cpcZones.Add(zone);
             CpcZones = cpcZones;
 
-            var categoriser = new CPCCategoriser(cpcZones, robot);
+            var categoriser = new CPCCategoriser(detected, robot);
             categoriser.Process();
-            CPCRestrictedZones = new TxObjectList<TxGroup>(categoriser.rob);
-            CPCRestrictedZonesCSC = new TxObjectList<TxGroup>(categoriser.robCSC);
-            CPCSharedZones = new TxObjectList<TxGroup>(categoriser.plc);
-            CPCSharedZonesCSC = new TxObjectList<TxGroup>(categoriser.plcCSC);
+            CPCRestrictedZones = ToList(categoriser.rob);
+            CPCRestrictedZonesCSC = ToList(categoriser.robCSC);
+            CPCSharedZones = ToList(categoriser.plc);
+            CPCSharedZonesCSC = ToList(categoriser.plcCSC);
 
             if (SimObjectRetrieval.GetRobotRestrictedVolume(SimObjectRetrieval.GetRobotContainer(robot)) is ITxObject restrictedVolume)
             {
                 RestrictedVolume = restrictedVolume;
             }
+        }
+
+        static TxObjectList ToList(IEnumerable<ITxObject> objects)
+        {
+            var list = new TxObjectList();
+            foreach (var item in objects) list.Add(item);
+            return list;
         }
     }
 }
