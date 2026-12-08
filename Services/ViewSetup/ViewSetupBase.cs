@@ -77,6 +77,8 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
         /// <summary> Applies this view to the document. Called by ViewStateManager.ActiveView after the previous view is disposed </summary>
         public void Setup()
         {
+            //First, so views that display the other robots frame them where they'll be captured
+            MoveOtherRobotsToStart();
             PerformSetup();
             //Displaying a container displays everything inside it again, so this is repeated once the view's objects are all displayed
             HideUnwantedParts();
@@ -340,33 +342,41 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             manager.ExecuteCommand("GraphicViewer.FLShadedView");
         }
 
-        protected void MoveRobotHome(bool applyToAllRobots = false)
+        /// <summary> Moves the main robot to its home pose. The other robots are always at their start pose, see MoveOtherRobotsToStart </summary>
+        protected void MoveRobotHome()
         {
             var robot = viewStateRegistry.Categories[CategoryRegistry.ObjCategories.MainTxRobot].FirstOrDefault() as TxRobot;
             MoveRobotToPose(robot, "home");
-
-            if (applyToAllRobots)
-            {
-                foreach(var otherRobot in viewStateRegistry.Categories[CategoryRegistry.ObjCategories.OtherTxRobots]) MoveRobotToPose(otherRobot as TxRobot, "home");
-            }
         }
 
-        protected void MoveRobotStart(bool applyToAllRobots = false)
+        /// <summary> Moves the main robot to its start pose. The other robots are always at their start pose, see MoveOtherRobotsToStart </summary>
+        protected void MoveRobotStart()
         {
             var robot = viewStateRegistry.Categories[CategoryRegistry.ObjCategories.MainTxRobot].FirstOrDefault() as TxRobot;
             MoveRobotToPose(robot, "start");
+        }
 
-            if (applyToAllRobots)
+        /// <summary>
+        /// Moves every robot categorised as another robot to its start pose, never its home pose, until the view is left, whether or not the view displays it.
+        /// Called for every view before it's set up. Robots without a start pose are left as they are
+        /// </summary>
+        void MoveOtherRobotsToStart()
+        {
+            var mainRobot = viewStateRegistry.Categories[CategoryRegistry.ObjCategories.MainTxRobot].FirstOrDefault();
+            foreach (var robot in viewStateRegistry.Categories[CategoryRegistry.ObjCategories.OtherTxRobots].OfType<TxRobot>().Where(x => !Equals(x, mainRobot)))
             {
-                foreach (var otherRobot in viewStateRegistry.Categories[CategoryRegistry.ObjCategories.OtherTxRobots]) MoveRobotToPose(otherRobot as TxRobot, "start");
+                if (FindPose(robot, "start") is TxPose start) SetPose(robot, start.PoseData);
             }
         }
 
         private void MoveRobotToPose(TxRobot robot, string poseName)
         {
-            TxPose foundPose = robot?.PoseList.FirstOrDefault(x => x.Name.ToLower() == poseName) as TxPose;
-            if (foundPose != null && robot != null) robot.CurrentPose = foundPose.PoseData;
+            if (FindPose(robot, poseName) is TxPose foundPose) robot.CurrentPose = foundPose.PoseData;
         }
+
+        /// <summary> The robot's pose with this name, ignoring case, or null if it has none </summary>
+        static TxPose FindPose(TxRobot robot, string poseName) =>
+            robot?.PoseList.OfType<TxPose>().FirstOrDefault(x => string.Equals(x.Name, poseName, StringComparison.OrdinalIgnoreCase));
 
     }
 
