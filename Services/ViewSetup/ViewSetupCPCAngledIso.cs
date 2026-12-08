@@ -16,6 +16,9 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
     {
         public int ClockwiseTurns { get; set; }
 
+        /// <summary> Shows only the elevated CPC zones, see CpcZoneLevels, for the DCS SafeZones (Elevated) slide. Otherwise every CPC zone is shown </summary>
+        public bool OnlyElevatedZones { get; set; }
+
         protected override void PerformSetup()
         {
             TxApplication.ActiveSelection.Clear();
@@ -29,10 +32,15 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             OrientCameraIso(viewer, robot);
 
-            var allCPC = viewStateRegistry.Categories[ObjCategories.CPCRestrictedZones]
-                .Concat(viewStateRegistry.Categories[ObjCategories.CPCRestrictedZonesCSC])
-                .Concat(viewStateRegistry.Categories[ObjCategories.CPCSharedZones])
-                .Concat(viewStateRegistry.Categories[ObjCategories.CPCSharedZonesCSC]);
+            var allCPC = AllCpcZones();
+            //The zones left out, hidden again at the end as displaying the DCS and its collections displays them
+            var hiddenCPC = new List<ITxObject>();
+            if (OnlyElevatedZones)
+            {
+                var elevated = CpcZoneLevels.FindElevated(allCPC);
+                hiddenCPC = allCPC.Except(elevated).ToList();
+                allCPC = elevated;
+            }
 
             DisplayAll(allCPC);
             foreach (var item in allCPC.OfType<ITxDisplayableObject>()) item.DisplayMode = TxDisplayMode.Shaded;
@@ -69,6 +77,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 item.Transparency = 1;
             }
 
+            BlankAll(hiddenCPC);
         }
 
         private void OrientCameraIso(TxGraphicViewer viewer, ITxObject robot)

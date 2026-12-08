@@ -313,13 +313,20 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     }
 
     /// <summary>
-    /// Iso view of every CPC zone at the start pose, labelling only the elevated zones the DCS SafeZones slide leaves out, see CpcZoneLevels.
+    /// Iso view of only the elevated CPC zones the DCS SafeZones slide leaves out, see CpcZoneLevels, at the start pose, each labelled.
     /// Only planned when there are elevated zones. The view can be turned to another side of the robot, like the angled SafeZones views
     /// </summary>
     internal class ElevatedSafeZonesSlide : SafeZonesSlide
     {
         public ElevatedSafeZonesSlide(ViewStateManager viewStates, IEnumerable<ZoneLabel> elevatedLabels)
-            : base("DCS SafeZones (Elevated)", "CPC Elevated Iso", NewSetup<ViewSetupCPCAngledIso>(viewStates), elevatedLabels) { }
+            : base("DCS SafeZones (Elevated)", "CPC Elevated Iso", ElevatedSetup(viewStates), elevatedLabels) { }
+
+        static ViewSetupBase ElevatedSetup(ViewStateManager viewStates)
+        {
+            var setup = NewSetup<ViewSetupCPCAngledIso>(viewStates);
+            setup.OnlyElevatedZones = true;
+            return setup;
+        }
     }
 
     /// <summary> Top view of the CPC zones at the home (synchronized) pose, with the synchronize position and the orientation of each DCS UFrame </summary>
