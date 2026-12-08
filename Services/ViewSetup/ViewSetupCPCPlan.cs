@@ -28,10 +28,9 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
 
             LookDownWithWorldYUp(viewer, robot.AbsoluteLocation.Translation);
 
-            var allCPC = viewStateRegistry.Categories[ObjCategories.CPCRestrictedZones]
-                .Concat(viewStateRegistry.Categories[ObjCategories.CPCRestrictedZonesCSC])
-                .Concat(viewStateRegistry.Categories[ObjCategories.CPCSharedZones])
-                .Concat(viewStateRegistry.Categories[ObjCategories.CPCSharedZonesCSC]);
+            //Elevated zones would cover the zones below them from above, so they're left out, and shown on the DCS SafeZones (Elevated) slide instead
+            var elevated = CpcZoneLevels.FindElevated(AllCpcZones());
+            var allCPC = AllCpcZones().Except(elevated).ToList();
 
             DisplayAll(allCPC);
             foreach (var item in allCPC.OfType<ITxDisplayableObject>()) item.DisplayMode = TxDisplayMode.Shaded;
@@ -67,6 +66,9 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 item.Color = new TxColor(GMColours.Blue) { Transparency = 1 };
                 item.Transparency = 1;
             }
+
+            //Last, as displaying the DCS and its collections above displays them again
+            BlankAll(elevated);
         }
 
         protected override void Cleanup()

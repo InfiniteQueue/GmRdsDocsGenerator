@@ -268,19 +268,28 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         }
     }
 
-    /// <summary> Top view of the CPC zones at the start pose, with a label and arrow for each zone </summary>
+    /// <summary> Top view of the CPC zones at the start pose, with a label and arrow for each zone. Elevated zones are left out, see CpcZoneLevels </summary>
     internal class SafeZonesSlide : SlidePlan
     {
         //Leaves bands above and below for the labels, but reaches the sides of the slide
         static readonly RectangleF ScreenshotRegion = Region(0, TopLabelBand.Bottom + 0.05f, SlideWidth, BottomLabelBand.Top - 0.05f);
 
-        public SafeZonesSlide(ViewStateManager viewStates, IEnumerable<ZoneLabel> labels) : base("DCS SafeZones", "DCS SafeZones")
+        public SafeZonesSlide(ViewStateManager viewStates, IEnumerable<ZoneLabel> labels)
+            : this("DCS SafeZones", "CPC Plan", PlanSetup(viewStates), labels) { }
+
+        /// <param name="labels"> Only the zones the screenshot shows </param>
+        protected SafeZonesSlide(string title, string screenshotName, ViewSetupBase setup, IEnumerable<ZoneLabel> labels) : base(title, title)
+        {
+            Screenshot = AddScreenshot(screenshotName, setup);
+            ZoneLabels = new ZoneLabelsInfo(this, labels);
+            Screenshot.Captured += ZoneLabels.UpdateAnchors;
+        }
+
+        static ViewSetupBase PlanSetup(ViewStateManager viewStates)
         {
             var setup = NewSetup<ViewSetupCPCPlan>(viewStates);
             setup.SyncPose = false;
-            Screenshot = AddScreenshot("CPC Plan", setup);
-            ZoneLabels = new ZoneLabelsInfo(this, labels);
-            Screenshot.Captured += ZoneLabels.UpdateAnchors;
+            return setup;
         }
 
         public ScreenshotPlan Screenshot { get; }
@@ -301,6 +310,16 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             yield return PreviewScreenshot(Screenshot, ScreenshotRegion);
             foreach (var element in PreviewZoneLabels(PictureBounds(Screenshot, ScreenshotRegion), ZoneLabels)) yield return element;
         }
+    }
+
+    /// <summary>
+    /// Iso view of every CPC zone at the start pose, labelling only the elevated zones the DCS SafeZones slide leaves out, see CpcZoneLevels.
+    /// Only planned when there are elevated zones. The view can be turned to another side of the robot, like the angled SafeZones views
+    /// </summary>
+    internal class ElevatedSafeZonesSlide : SafeZonesSlide
+    {
+        public ElevatedSafeZonesSlide(ViewStateManager viewStates, IEnumerable<ZoneLabel> elevatedLabels)
+            : base("DCS SafeZones (Elevated)", "CPC Elevated Iso", NewSetup<ViewSetupCPCAngledIso>(viewStates), elevatedLabels) { }
     }
 
     /// <summary> Top view of the CPC zones at the home (synchronized) pose, with the synchronize position and the orientation of each DCS UFrame </summary>

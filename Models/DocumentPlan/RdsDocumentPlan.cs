@@ -107,20 +107,24 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
             var zoneLabels = ZoneLabels(categories);
             plan.DefaultDcsRequired = categories[ObjCategories.MainDcs].Any() || zoneLabels.Any();
             plan.DcsRequired = plan.DefaultDcsRequired;
+            //Zones above others are left out of the plan views, which only label the zones they show, and get a slide of their own after the first
+            var elevated = new HashSet<ITxObject>(CpcZoneLevels.FindElevated(zoneLabels.Select(x => x.Zone)));
             var dcsViews = new DcsUserModelViewsSlide(job.ViewStates);
             var dcsSlides = new List<SlidePlan>
             {
                 dcsViews,
                 new DcsUserModelValuesSlide(job.ViewStates, dcsViews),
-                new SafeZonesSlide(job.ViewStates, zoneLabels),
-                new SafeZonesSyncPoseSlide(job.ViewStates, robot),
+                new SafeZonesSlide(job.ViewStates, zoneLabels.Where(x => !elevated.Contains(x.Zone))),
             };
+            if (elevated.Count > 0) dcsSlides.Add(new ElevatedSafeZonesSlide(job.ViewStates, zoneLabels.Where(x => elevated.Contains(x.Zone))));
+            dcsSlides.Add(new SafeZonesSyncPoseSlide(job.ViewStates, robot));
             for (int view = 1; view <= 3; view++)
             {
                 var setup = NewSetup<ViewSetupCPCAngledIso>(job.ViewStates);
                 setup.ClockwiseTurns = view - 1; //A different side of the robot for each view
                 dcsSlides.Add(new SingleScreenshotSlide($"DCS SafeZones (ISO VIEW {view})", $"DCS SafeZones (ISO VIEW {view})", "CPC Angled Iso", setup));
             }
+            //An elevated zone is a CPC zone, so DCS is required by default whenever the elevated slide is planned, and it's included by default
             foreach (var slide in dcsSlides) slide.DefaultInclude = plan.DefaultDcsRequired;
             plan.Slides.AddRange(dcsSlides);
 

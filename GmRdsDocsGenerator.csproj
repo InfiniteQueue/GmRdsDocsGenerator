@@ -224,6 +224,7 @@
     <Compile Include="Services\BackgroundSetup.cs" />
     <Compile Include="Services\EoatProductMatcher.cs" />
     <Compile Include="Services\CPCCategoriser.cs" />
+    <Compile Include="Services\CpcZoneLevels.cs" />
     <Compile Include="Services\SimObjectCategoryScan.cs" />
     <Compile Include="Services\SimObjectRetrieval.cs" />
     <Compile Include="Properties\AssemblyInfo.cs">

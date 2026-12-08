@@ -65,6 +65,13 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             foreach (var dispObject in objects.OfType<ITxDisplayableObject>()) dispObject.Blank();
         }
 
+        /// <summary> Every CPC zone: restricted and shared, CSC or not </summary>
+        protected List<ITxObject> AllCpcZones() => viewStateRegistry.Categories[CategoryRegistry.ObjCategories.CPCRestrictedZones]
+            .Concat(viewStateRegistry.Categories[CategoryRegistry.ObjCategories.CPCRestrictedZonesCSC])
+            .Concat(viewStateRegistry.Categories[CategoryRegistry.ObjCategories.CPCSharedZones])
+            .Concat(viewStateRegistry.Categories[CategoryRegistry.ObjCategories.CPCSharedZonesCSC])
+            .ToList();
+
 
 
         /// <summary> Applies this view to the document. Called by ViewStateManager.ActiveView after the previous view is disposed </summary>
