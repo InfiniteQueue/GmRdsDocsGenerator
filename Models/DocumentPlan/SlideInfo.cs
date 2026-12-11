@@ -147,20 +147,33 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
 
     internal class ZoneLabel : ObservableObject
     {
-        public ZoneLabel(ITxObject zone, string title, string controlText)
+        /// <param name="thirdLine"> Printed below the others when not empty, e.g. "Disabling Input" for a zone with a disabling input </param>
+        public ZoneLabel(ITxObject zone, string title, string controlText, string thirdLine = "")
         {
             Zone = zone;
             ZoneName = zone.Name;
             _title = title;
             _controlText = controlText;
-            Generated = (title, controlText);
+            _thirdLine = thirdLine ?? string.Empty;
+            Generated = (title, controlText, _thirdLine);
         }
 
         public ITxObject Zone { get; }
         public string ZoneName { get; }
 
-        /// <summary> The lines the label was planned with, before any edits. The second depends on the zone's category </summary>
-        public (string Title, string ControlText) Generated { get; }
+        /// <summary> The lines the label was planned with, before any edits. The second depends on the zone's category, and the third on its disabling input </summary>
+        public (string Title, string ControlText, string ThirdLine) Generated { get; }
+
+        /// <summary> The lines printed: the first two always, and the third when it isn't empty </summary>
+        public IEnumerable<string> Lines
+        {
+            get
+            {
+                yield return Title ?? string.Empty;
+                yield return ControlText ?? string.Empty;
+                if (!string.IsNullOrWhiteSpace(ThirdLine)) yield return ThirdLine;
+            }
+        }
 
         /// <summary> Static so the zone labels grid's combo box column can list them </summary>
         public static ZoneLabelSide[] SideOptions => (ZoneLabelSide[])Enum.GetValues(typeof(ZoneLabelSide));
@@ -175,6 +188,10 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         private string _controlText;
         /// <summary> Second line, "PLC controlled" or "Robot controlled" </summary>
         public string ControlText { get => _controlText; set => SetProperty(ref _controlText, value); }
+
+        private string _thirdLine;
+        /// <summary> Optional third line, "Disabling Input" for a zone with a disabling input. Left out when empty </summary>
+        public string ThirdLine { get => _thirdLine; set => SetProperty(ref _thirdLine, value); }
 
         private ZoneLabelSide _side;
         public ZoneLabelSide Side { get => _side; set => SetProperty(ref _side, value); }

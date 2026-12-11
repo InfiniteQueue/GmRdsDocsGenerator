@@ -271,8 +271,8 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
     /// <summary> Top view of the CPC zones at the start pose, with a label and arrow for each zone. Elevated zones are left out, see CpcZoneLevels </summary>
     internal class SafeZonesSlide : SlidePlan
     {
-        //Leaves bands above and below for the labels, but reaches the sides of the slide
-        static readonly RectangleF ScreenshotRegion = Region(0, TopLabelBand.Bottom + 0.05f, SlideWidth, BottomLabelBand.Top - 0.05f);
+        //Leaves bands above and below for the labels, taller when a label has a third line, but reaches the sides of the slide
+        RectangleF ScreenshotRegion => ZoneLabelsScreenshotRegion(ZoneLabels.Labels);
 
         public SafeZonesSlide(ViewStateManager viewStates, IEnumerable<ZoneLabel> labels)
             : this("DCS SafeZones", "CPC Plan", PlanSetup(viewStates), labels) { }

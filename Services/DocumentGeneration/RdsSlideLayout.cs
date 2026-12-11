@@ -91,23 +91,40 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
 
         #region Zone labels
 
-        const float LabelHeight = 0.47f;
+        /// <summary> Height of a two line label. Each further line adds ZoneLabelLineHeight </summary>
+        const float TwoLineLabelHeight = 0.47f;
+        const float ZoneLabelLineHeight = 0.2f;
         const float LabelGap = 0.08f;
+        const float LabelBandLeft = 0.05f, LabelBandRight = SlideWidth - 0.05f;
+
+        /// <summary> Height of the label bands: tall enough for the included label with the most lines, so every label in them is the same height </summary>
+        public static float ZoneLabelHeight(IEnumerable<ZoneLabel> labels)
+        {
+            var lines = labels.Where(x => x.Include).Select(x => x.Lines.Count()).DefaultIfEmpty(2).Max();
+            return TwoLineLabelHeight + Math.Max(0, lines - 2) * ZoneLabelLineHeight;
+        }
 
         /// <summary> Band above the SafeZones screenshot for labels pointing at zones in its top half </summary>
-        public static readonly RectangleF TopLabelBand = new RectangleF(0.05f, 1.08f, SlideWidth - 0.1f, LabelHeight);
+        public static RectangleF TopLabelBand(float labelHeight) => new RectangleF(LabelBandLeft, 1.08f, LabelBandRight - LabelBandLeft, labelHeight);
         /// <summary> Band below the screenshot for labels pointing at zones in its bottom half </summary>
-        public static readonly RectangleF BottomLabelBand = new RectangleF(0.05f, SlideHeight - LabelHeight - 0.03f, SlideWidth - 0.1f, LabelHeight);
+        public static RectangleF BottomLabelBand(float labelHeight) => new RectangleF(LabelBandLeft, SlideHeight - labelHeight - 0.03f, LabelBandRight - LabelBandLeft, labelHeight);
+
+        /// <summary> Between the label bands for the labels, but reaching the sides of the slide </summary>
+        public static RectangleF ZoneLabelsScreenshotRegion(IEnumerable<ZoneLabel> labels)
+        {
+            var height = ZoneLabelHeight(labels);
+            return Region(0, TopLabelBand(height).Bottom + 0.05f, SlideWidth, BottomLabelBand(height).Top - 0.05f);
+        }
 
         /// <summary>
-        /// Two line labels (e.g. "Zone 8" / "Robot controlled") in the bands above and below the picture, each with an arrow to its zone.
+        /// Labels of two or three lines (e.g. "Zone 8" / "Robot controlled" / "Disabling Input") in the bands above and below the picture, each with an arrow to its zone.
         /// Labels sit above or below their zone where there's room and are spread out so they don't overlap
         /// </summary>
         public static void AddZoneLabels(PptxSlide slide, RectangleF? picture, IEnumerable<ZoneLabel> labels)
         {
             foreach (var item in PlaceZoneLabels(picture, labels))
             {
-                slide.AddTextBox(item.Bounds, new[] { LabelParagraph(item.Label.Title), LabelParagraph(item.Label.ControlText) }, wrap: false, name: "Zone Label");
+                slide.AddTextBox(item.Bounds, item.Label.Lines.Select(LabelParagraph).ToList(), wrap: false, name: "Zone Label");
                 if (item.Target is PointF target) slide.AddLine(item.ArrowStart, target, Black, 4.5, arrowAtEnd: true, name: "Zone Arrow");
             }
         }
@@ -115,6 +132,7 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         /// <summary> Where AddZoneLabels puts each included label and its arrow, the top band's labels first </summary>
         public static List<PlacedZoneLabel> PlaceZoneLabels(RectangleF? picture, IEnumerable<ZoneLabel> labels)
         {
+            var height = ZoneLabelHeight(labels);
             var placed = labels.Where(x => x.Include).Select(label =>
             {
                 PointF? target = null;
@@ -124,7 +142,7 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
                 }
                 var onTop = label.Side == ZoneLabelSide.Top
                     || (label.Side == ZoneLabelSide.Auto && (target == null || picture == null || target.Value.Y < picture.Value.Y + picture.Value.Height / 2));
-                return new PlacedZoneLabel { Label = label, Target = target, OnTop = onTop, Width = LabelWidth(label) };
+                return new PlacedZoneLabel { Label = label, Target = target, OnTop = onTop, Width = LabelWidth(label), Height = height };
             }).ToList();
 
             var rows = new List<PlacedZoneLabel>();
@@ -144,9 +162,11 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             public PointF? Target;
             public bool OnTop;
             public float Width;
+            /// <summary> The bands' height, the same for every label </summary>
+            public float Height;
             public float Left;
 
-            public RectangleF Bounds => new RectangleF(Left, (OnTop ? TopLabelBand : BottomLabelBand).Y, Width, LabelHeight);
+            public RectangleF Bounds => new RectangleF(Left, (OnTop ? TopLabelBand(Height) : BottomLabelBand(Height)).Y, Width, Height);
             /// <summary> The middle of the label's edge facing the picture </summary>
             public PointF ArrowStart => new PointF(Bounds.X + Bounds.Width / 2, OnTop ? Bounds.Bottom : Bounds.Top);
         }
@@ -156,7 +176,7 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         /// <summary> Rough width of 12pt bold Arial, enough to size the box until PowerPoint refits it </summary>
         static float LabelWidth(ZoneLabel label)
         {
-            var characters = Math.Max((label.Title ?? string.Empty).Length, (label.ControlText ?? string.Empty).Length);
+            var characters = label.Lines.Max(x => x.Length);
             return Math.Max(0.8f, characters * 0.1f + 0.2f);
         }
 
@@ -166,7 +186,7 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
         /// </summary>
         static void SpreadAlongBand(List<PlacedZoneLabel> row)
         {
-            float minLeft = TopLabelBand.Left, maxRight = TopLabelBand.Right;
+            float minLeft = LabelBandLeft, maxRight = LabelBandRight;
 
             //Labels without a target are lined up from the left
             float fallbackCentre = minLeft;
@@ -846,7 +866,7 @@ namespace GmRdsDocsGenerator.Services.DocumentGeneration
             foreach (var item in PlaceZoneLabels(picture, zoneLabels.Labels))
             {
                 if (item.Target is PointF target) yield return new ArrowPreview(item.ArrowStart, target);
-                yield return new TextPreview(item.Bounds, zoneLabels, item.Label.Title, new[] { item.Label.ControlText }, boxed: false);
+                yield return new TextPreview(item.Bounds, zoneLabels, item.Label.Title, item.Label.Lines.Skip(1).ToList(), boxed: false);
             }
         }
 

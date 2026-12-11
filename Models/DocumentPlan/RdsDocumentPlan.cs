@@ -202,25 +202,17 @@ namespace GmRdsDocsGenerator.Models.DocumentPlan
         static List<ZoneLabel> ZoneLabels(CategoryRegistry categories, ITxRobot robot)
         {
             var robotNumbers = robot == null ? new HashSet<int>() : CpcZoneDetection.ZoneNumbers(robot);
-            int? ZoneNumber(ITxObject zone) => ZoneNumberOf(zone, robotNumbers);
+            var disablingInput = robot == null ? new HashSet<int>() : CpcZoneDetection.DisablingInputZoneNumbers(robot);
+            int? ZoneNumber(ITxObject zone) => CpcZoneDetection.ZoneNumberOf(zone, robotNumbers);
             string ZoneTitle(ITxObject zone) => ZoneNumber(zone) is int number ? $"Zone {number}" : zone.Name;
+            //A third line for a zone with a disabling input, see CpcZoneDetection.DisablingInputZoneNumbers
+            string ThirdLine(ITxObject zone) => ZoneNumber(zone) is int number && disablingInput.Contains(number) ? "Disabling Input" : string.Empty;
 
             var plcZones = categories[ObjCategories.CPCSharedZones].Concat(categories[ObjCategories.CPCSharedZonesCSC])
-                .Select(zone => new ZoneLabel(zone, ZoneTitle(zone), "PLC controlled"));
+                .Select(zone => new ZoneLabel(zone, ZoneTitle(zone), "PLC controlled", ThirdLine(zone)));
             var robotZones = categories[ObjCategories.CPCRestrictedZones].Concat(categories[ObjCategories.CPCRestrictedZonesCSC])
-                .Select(zone => new ZoneLabel(zone, ZoneTitle(zone), "Robot controlled"));
+                .Select(zone => new ZoneLabel(zone, ZoneTitle(zone), "Robot controlled", ThirdLine(zone)));
             return plcZones.Concat(robotZones).OrderBy(x => ZoneNumber(x.Zone) ?? int.MaxValue).ToList();
-        }
-
-        /// <summary>
-        /// The zone's number: the number in its name that's one of the robot's CPC zones, as CpcZoneDetection matched it, e.g. 8 for "YD080_zone_08".
-        /// Failing that, e.g. for an object the user assigned, the first number in its name
-        /// </summary>
-        static int? ZoneNumberOf(ITxObject zone, HashSet<int> robotNumbers)
-        {
-            var numbers = CpcZoneDetection.NameNumbers(zone.Name);
-            foreach (var number in numbers) if (robotNumbers.Contains(number)) return number;
-            return numbers.Count > 0 ? numbers[0] : (int?)null;
         }
 
         /// <summary> The part's library file name (e.g. "MAB59569S"), falling back to its name in the study </summary>

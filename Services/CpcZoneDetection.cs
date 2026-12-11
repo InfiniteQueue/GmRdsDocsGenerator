@@ -66,6 +66,38 @@ namespace GmRdsDocsGenerator.Services
         /// <summary> The numbers of the CPC zones programmed into the robot, whether or not they have geometry </summary>
         public static HashSet<int> ZoneNumbers(ITxRobot robot) => new HashSet<int>(ZoneParameters(robot).Select(x => x.Number));
 
+        /// <summary> The disabling input types a zone's parameter can name, as offered in the robot's CPC settings </summary>
+        static readonly string[] DisablingInputTypes = { "CSI", "SPI", "SSI", "CPC", "CSC", "JPC", "JSC", "CCL", "RPI", "FSI" };
+
+        /// <summary>
+        /// The numbers of the robot's CPC zones with a disabling input: any comma separated field of the zone's RJ_DCS_ZONEn value is one of
+        /// DisablingInputTypes, e.g. CSI in "QA117-B01,Diagonal (Outside),-1,1,0,1,Power-off stop,CSI,0"
+        /// </summary>
+        public static HashSet<int> DisablingInputZoneNumbers(ITxRobot robot) => new HashSet<int>(ZoneParameters(robot)
+            .Where(x => (x.Parameter.Value ?? string.Empty).Split(',').Any(field => DisablingInputTypes.Contains(field.Trim(), StringComparer.OrdinalIgnoreCase)))
+            .Select(x => x.Number));
+
+        /// <summary>
+        /// The zone's number: the number in its name that's one of the robot's CPC zones, as Find matched it, e.g. 8 for "YD080_zone_08".
+        /// Failing that, e.g. for an object the user assigned, the first number in its name
+        /// </summary>
+        /// <param name="robotNumbers"> The robot's zone numbers, see ZoneNumbers </param>
+        public static int? ZoneNumberOf(ITxObject zone, HashSet<int> robotNumbers)
+        {
+            var numbers = NameNumbers(zone.Name);
+            foreach (var number in numbers) if (robotNumbers.Contains(number)) return number;
+            return numbers.Count > 0 ? numbers[0] : (int?)null;
+        }
+
+        /// <summary> The zones, among those given, whose zone on the robot has a disabling input, see DisablingInputZoneNumbers </summary>
+        public static List<ITxObject> DisablingInputZones(ITxRobot robot, IEnumerable<ITxObject> zones)
+        {
+            if (robot == null) return new List<ITxObject>();
+            var robotNumbers = ZoneNumbers(robot);
+            var disabling = DisablingInputZoneNumbers(robot);
+            return zones.Where(zone => ZoneNumberOf(zone, robotNumbers) is int number && disabling.Contains(number)).ToList();
+        }
+
         /// <summary> Every whole number in the name, e.g. 80, 5 and 8 in "YD080_R05_zone_08" </summary>
         public static List<int> NameNumbers(string name) =>
             Regex.Matches(name ?? string.Empty, @"\d+").Cast<Match>().Select(x => int.TryParse(x.Value, out var number) ? number : -1).Where(x => x >= 0).ToList();

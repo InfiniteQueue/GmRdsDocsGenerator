@@ -54,6 +54,7 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
                 ObjCategories.MainRobotContainers, ObjCategories.MainTxRobot, ObjCategories.MainRobotToolChanger, ObjCategories.MainDcs, ObjCategories.Tooling,
                 ObjCategories.OtherRobotsContainers, ObjCategories.OtherTxRobots, ObjCategories.Fencing, ObjCategories.MainRisers, ObjCategories.OtherRisers, ObjCategories.MainEOAT, ObjCategories.OtherEOAT,
                 ObjCategories.MainEOATToolChangers, ObjCategories.MainProduct, ObjCategories.OtherRobotProduct);
+            ColourDisablingInputZones();
 
 
             HideCables();

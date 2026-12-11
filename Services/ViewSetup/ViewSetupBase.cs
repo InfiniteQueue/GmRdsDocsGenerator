@@ -165,6 +165,20 @@ namespace GmRdsDocsGenerator.Services.ViewSetup
             viewStateRegistry.Categories.ApplyCategoryColors(categories);
         }
 
+        /// <summary>
+        /// Colours the CPC zones with a disabling input GM green, in place of their category colour, see CpcZoneDetection.DisablingInputZoneNumbers.
+        /// Call after recolouring the CPC categories, which would give them their category colour again
+        /// </summary>
+        protected void ColourDisablingInputZones()
+        {
+            var robot = viewStateRegistry.Categories[CategoryRegistry.ObjCategories.MainTxRobot].OfType<ITxRobot>().FirstOrDefault();
+            foreach (var zone in CpcZoneDetection.DisablingInputZones(robot, AllCpcZones()).OfType<ITxDisplayableObject>())
+            {
+                //As transparent as the CPC category colours
+                zone.Color = new TxColor(Constants.GMColours.Green) { Transparency = 0.2 };
+            }
+        }
+
         /// <summary> Displays every object in the categories </summary>
         protected void DisplayCategories(params CategoryRegistry.ObjCategories[] categories)
         {

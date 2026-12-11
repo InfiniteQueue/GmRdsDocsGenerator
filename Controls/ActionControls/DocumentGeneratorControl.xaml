@@ -79,6 +79,7 @@
                         <DataGridTextColumn Header="Zone object" Binding="{Binding ZoneName}" IsReadOnly="True"/>
                         <DataGridTextColumn Header="First line" Binding="{Binding Title}"/>
                         <DataGridTextColumn Header="Second line" Binding="{Binding ControlText}"/>
+                        <DataGridTextColumn Header="Third line (optional)" Binding="{Binding ThirdLine}"/>
                         <DataGridComboBoxColumn Header="Side" SelectedItemBinding="{Binding Side}" ItemsSource="{Binding Source={x:Static Plan:ZoneLabel.SideOptions}}"/>
                         <DataGridTextColumn Header="Position on screenshot" Binding="{Binding Location}" IsReadOnly="True"/>
                     </DataGrid.Columns>
